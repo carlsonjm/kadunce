@@ -177,8 +177,7 @@ Where a window in front stands (`CARD-LIFECYCLE.md` §6, §5):
 A window whose ticket follows it by up to a second joins once the ticket
 comes; it has stood as its own card or pane until then. Taking it out of the
 Stack (`INPUT.md`) undoes the join, and nothing joins it again. An
-application already open that shows the link in a window it has opens no
-window, so nothing joins. Each window's origin is written in the journal on a
+application showing the link in a window it has opens none, so nothing joins. Each window's origin is written in the journal on a
 line beginning `window origin:`, switched on or off.
 
 ## Saved layouts
@@ -200,16 +199,13 @@ layouts, launches what is not running and asks Kadunce for the rest.
 
 `groups` is an array of dictionaries (`aa{sv}`), `apps` desktop ids, a Stack's
 front first, and `stack` true for two or more applications sharing a Stack.
-A group read from the desk has its place: `display`, the display's name; for
+A group from the desk has its place: `display`, the display's name; for
 a pane, `pane` with `x`, `y`, `width` and `height`, its shape in shares of the
 room its display gives panes; and `pictureX`, `pictureY`, `pictureWidth` and
-`pictureHeight`, where its front window was drawn in shares of the display,
-for a picture only; and `shown` for a pane, the card in use, or a window
+`pictureHeight`, where its front window was drawn in shares of the display;
+and `shown` for a pane, the card in use, or a window
 in view. A group sent without a place goes to the display in use.
-An application already open on this workspace, or one that keeps a single
-window open on another, is in `alreadyOpen` and its window goes to its place;
-one whose desktop entry offers New window, open only on other workspaces, is
-launched for a window of its own.
+An app offering New window, open only elsewhere, launches anew.
 
 ### Reading the desk
 
