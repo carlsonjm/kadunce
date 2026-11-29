@@ -38,6 +38,8 @@ constexpr double CardWidest = 420.0;
 constexpr double PopFromShare = 0.5;
 constexpr double PopFromHeight = 26.0;
 constexpr int PopMs = 180;
+// Until its page is drawn, the card stays that bar; at the longest this long.
+constexpr int PopWaitMs = 500;
 
 QString touchUnderName(const QPointF &point)
 {
@@ -189,8 +191,11 @@ bool Effect::carryAskedFor(KWin::EffectWindow *window, const std::function<void(
     qInfo().noquote() << "Kadunce" << Revision << "carries" << logNameOf(window) << "for" << token;
     // One already taken in, as a card or a pane, is carried as its title bar
     // would be; one still opening is admitted where it is let go.
-    return carryUnder(window, m_carryAsk.source, PointerContact, KWin::effects->cursorPos(),
-                      admit ? admit : std::function<void()>([] {}), m_carryAsk.grab);
+    const bool carried = carryUnder(window, m_carryAsk.source, PointerContact, KWin::effects->cursorPos(),
+                                    admit ? admit : std::function<void()>([] {}), m_carryAsk.grab);
+    // Drawn as a card, it grows when its application says its page is drawn.
+    if (carried && m_carryCardSize && m_carriedWindow == window) m_carryCardToken = token;
+    return carried;
 }
 
 bool Effect::endDragOf(uint pid, const char *why)
@@ -272,7 +277,19 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
         if (proven) {
             m_carryCardSize = card;
             m_carryCardGrab = grab;
-            m_carryCardPop.start();
+            // It stays the bar it starts as until its application says the
+            // page in it is drawn (carryCardReady), or a moment at most.
+            m_carryCardPop.invalidate();
+            m_carryCardHeld.start();
+            const QPointer<KWin::EffectWindow> held(window);
+            QTimer::singleShot(PopWaitMs, this, [this, held] {
+                if (held && held == m_carriedWindow && m_carryCardHeld.isValid() && !m_carryCardPop.isValid()) {
+                    qInfo().noquote() << "Kadunce" << Revision << "grows the card of" << logNameOf(held)
+                                      << "with no word its page is drawn";
+                    m_carryCardPop.start();
+                    KWin::effects->addRepaintFull();
+                }
+            });
             m_carryDrawn = carriedPose();
             KWin::effects->addRepaintFull();
         } else if (!window->isUserMove()) {
@@ -298,9 +315,23 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
     return true;
 }
 
+bool Effect::carryCardReady(const QString &token)
+{
+    // Its application says the page in the carried card is drawn: it grows.
+    if (token.isEmpty() || token != m_carryCardToken || !m_carryCardSize || !m_carryCardHeld.isValid()
+        || m_carryCardPop.isValid()) return false;
+    qInfo().noquote() << "Kadunce" << Revision << "grows the card for" << token << "as its page is drawn,"
+                      << m_carryCardHeld.elapsed() << "ms after it was taken";
+    m_carryCardPop.start();
+    KWin::effects->addRepaintFull();
+    return true;
+}
+
 bool Effect::carryCardPopping() const
 {
-    return m_carryCardSize && m_carryCardPop.isValid() && m_carryCardPop.elapsed() < motion(PopMs);
+    // Held as a bar while it waits for its page, then growing.
+    return m_carryCardSize && m_carryCardHeld.isValid()
+        && (!m_carryCardPop.isValid() || m_carryCardPop.elapsed() < motion(PopMs));
 }
 
 QRectF Effect::carryDrawnRect() const
@@ -312,7 +343,8 @@ QRectF Effect::carryDrawnRect() const
     if (!carryCardPopping() || card.isEmpty()) return QRectF(at, card);
     // Wide and short at first, it shows the top of its window, its bar; the
     // page comes down beneath as it grows. The pointer keeps its place across.
-    const double t = std::clamp(double(m_carryCardPop.elapsed()) / std::max(1, motion(PopMs)), 0.0, 1.0);
+    const double t = !m_carryCardPop.isValid() ? 0.0
+        : std::clamp(double(m_carryCardPop.elapsed()) / std::max(1, motion(PopMs)), 0.0, 1.0);
     const double eased = 1.0 - std::pow(1.0 - t, 3.0);
     const double width = card.width() * (PopFromShare + (1.0 - PopFromShare) * eased);
     const double height = std::min(card.height(), PopFromHeight) + (card.height() - std::min(card.height(), PopFromHeight)) * eased;

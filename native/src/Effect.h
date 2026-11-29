@@ -210,7 +210,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString workspaceContext() const;
     Q_SCRIPTABLE QString nativeCarryState() const;
     Q_SCRIPTABLE QStringList nativeMoveTrace() const { return m_nativeMoveTrace; }
-    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId); Q_SCRIPTABLE bool carryOpenedWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); Q_SCRIPTABLE bool carryActiveWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); // a tab torn off by the mouse (EffectTouchCarry.cpp)
+    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId); Q_SCRIPTABLE bool carryOpenedWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); Q_SCRIPTABLE bool carryActiveWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); Q_SCRIPTABLE bool carryCardReady(const QString &token); // a tab torn off by the mouse (EffectTouchCarry.cpp)
     // TETTEGOUCHE-CONTEXT.md § Stack requests: a Stack's card comes to its
     // front in place, as Meta+Tab steps it there, the ring's order kept; and
     // the card in front leaves its Stack, as Meta+Shift+Down takes it out.
@@ -1445,7 +1445,7 @@ private:
     QPointer<KWin::EffectWindow> m_carriedWindow;
     // Counts carries as they begin, so work a drop left waiting knows whether anything has been carried since.
     quint64 m_carriesBegun = 0;
-    QRectF m_carryPickup; std::optional<QSizeF> m_carryCardSize; QPointF m_carryCardGrab; QElapsedTimer m_carryCardPop; // a pulled-out tab is drawn as a small card, its window keeping its size
+    QRectF m_carryPickup; std::optional<QSizeF> m_carryCardSize; QPointF m_carryCardGrab; QElapsedTimer m_carryCardPop, m_carryCardHeld; QString m_carryCardToken; // a pulled-out tab is drawn as a small card, its window keeping its size
     [[nodiscard]] QRectF carryDrawnRect() const; [[nodiscard]] bool carryCardPopping() const; // EffectTouchCarry.cpp
     // Where the carried window is drawn under the hand, and whether its release landed; one that did not glides back from there (§10 Cancel).
     QRectF m_carryDrawn;
