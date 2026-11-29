@@ -739,9 +739,11 @@ int main()
             bentoColumnsPlace(crowded, 1, leftBeside);
             bentoColumnsPlace(crowded, 3, wide);
             bentoColumnsPlace(crowded, 2, narrow);
-            require(same(*placeOf(crowded, 2), {0.0, 0.0, 0.25, 1.0})
-                    && same(*placeOf(crowded, 1), {0.25, 0.0, 0.375, 1.0}),
-                "The newest share did not win over an older one that left no room");
+            // Beside two columns it goes over the left one, never a third strip.
+            require(same(*placeOf(crowded, 2), {0.0, 0.0, 0.25, 0.5})
+                    && same(*placeOf(crowded, 1), {0.0, 0.5, 0.25, 0.5})
+                    && same(*placeOf(crowded, 3), {0.25, 0.0, 0.75, 1.0}),
+                "The newest share did not win over an older one, or beside made a third strip");
             bentoColumnsRemove(linked, 2);
             require(linked.shares.size() == 1 && same(*placeOf(linked, 1), {0.0, 0.0, 0.25, 1.0}),
                 "A narrowed card left alone did not keep its width");
