@@ -282,14 +282,14 @@ side, so the rule above decides.
 Held still for a moment over a place in a layout, a carried window opens that
 room: the panes move to where the layout would put them, drawn only. Over a
 pane, its middle means its Stack and the outer half of a side a new place.
-Nothing is placed until the drop; another place or a cancel closes the room.
+Nothing is placed until the drop; a cancel closes the room.
 
 ### On Connected
 
 | Change | Solo | Connected |
 | --- | --- | --- |
 | A picked card or new window | Becomes Active | One fills the display, two stand as halves, a third goes under the half holding fewest, never a third strip; full, the pane used longest ago yields |
-| A side snap | Takes its half's share; unpaired, the rest offers sleeping cards | Names a place: an edge's middle half beside, full height; its bottom quarter under, at that column's foot, its top quarter over; alone, it keeps that place as a layout of one, the wheel its width, its open room offering other cards |
+| A side snap | Takes its half's share; unpaired, the rest offers sleeping cards | Names a place: an edge's middle half beside, full height, or over that edge's column beside two; its bottom quarter under, at that column's foot, its top quarter over; alone, it keeps that place as a layout of one, the wheel its width, its open room offering other cards |
 | A dock launch | Opens Active | Names a place, as a side snap does |
 | A full layout | The arrival takes the smallest slot it fits | Auto-fill lays all out past minimum sizes, keeping a snapped card's side; else the fitting pane used longest ago yields, never that card |
 | A pane leaving | §7 | §7; only a snap's room reopens |

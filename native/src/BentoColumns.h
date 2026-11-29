@@ -144,7 +144,8 @@ template<class Handle>
 }
 
 // A side snap puts `window` at a place: beside, a new full-height column at
-// that edge, the others moving inward; under, the bottom of that edge's
+// that edge, the others moving inward, never a third: with two columns
+// standing it goes over that edge's column instead; under, the bottom of that edge's
 // column, what it holds moving up into any room open above; over, the top of
 // that column, taking the room open there or moving what it holds down. With
 // no column on that side, under stands in its lower half and over in its
@@ -157,7 +158,7 @@ void bentoColumnsPlace(BentoColumns<Handle> &layout, const Handle &window,
     if (choice.connected && choice.share > 0.0) layout.shares.push_back({window, choice.share});
     const BentoColumnSlot<Handle> card{window, false};
     const int edge = bentoEdgeColumn(layout, choice.right);
-    if (choice.over && edge >= 0) {
+    if ((choice.over || (choice.large && layout.columns.size() >= 2)) && edge >= 0) {
         auto &column = layout.columns[edge];
         if (!column.empty() && column.front().open) column.front() = card;
         else column.insert(column.begin(), card);

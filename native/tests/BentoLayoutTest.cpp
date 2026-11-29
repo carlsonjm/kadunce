@@ -690,12 +690,11 @@ int main()
         bentoColumnsJoin(fourth, 4);
         require(shape(fourth) == std::vector<std::vector<int>>{{1, 2}, {3, 4}},
             "A fourth card did not join the column holding fewest");
+        // Beside never makes a third strip: with two columns standing it
+        // goes over that edge's column.
         bentoColumnsPlace(fourth, 4, leftBeside);
-        require(shape(fourth) == std::vector<std::vector<int>>{{4}, {1, 2}, {3}},
-            "Beside on the left after a fourth card did not take the left edge");
-        bentoColumnsPlace(fourth, 3, leftUnder);
-        require(shape(fourth) == std::vector<std::vector<int>>{{4, 3}, {1, 2}},
-            "Under on the left after a fourth card did not join the left column");
+        require(shape(fourth) == std::vector<std::vector<int>>{{4, 1, 2}, {3}},
+            "Beside on the left beside two columns did not go over the left column");
 
         // Under on the other side starts a column there; beside on the left
         // goes first; a card leaving opens no room in a column of others.
@@ -703,8 +702,8 @@ int main()
         require(shape(layout) == std::vector<std::vector<int>>{{1, 2, 4}, {3}},
             "Under on the left did not join the left edge column");
         bentoColumnsPlace(layout, 5, leftBeside);
-        require(shape(layout) == std::vector<std::vector<int>>{{5}, {1, 2, 4}, {3}},
-            "Beside on the left did not take its own column at the left edge");
+        require(shape(layout) == std::vector<std::vector<int>>{{5, 1, 2, 4}, {3}},
+            "Beside on the left beside two columns made a third strip");
         bentoColumnsRemove(layout, 5);
         bentoColumnsRemove(layout, 3);
         require(shape(layout) == std::vector<std::vector<int>>{{1, 2, 4}} && !layout.alignRight,
