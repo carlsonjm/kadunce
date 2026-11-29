@@ -377,6 +377,20 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
     // The window with more to show takes the larger, left pane, whichever of
     // the two is in use: the one wider when they last stood together, else
     // the kind of app that stands wider, else the one that needs more room.
+    // Two the key ended stand again as they were, whichever is in use.
+    // Two the key paired before stand again as they stood when it ended them.
+    if (partner && partner != active) {
+        const auto kept = m_pairSplits.constFind(pairKey(naturalAppOf(active), naturalAppOf(partner)));
+        if (kept != m_pairSplits.cend()) {
+            KWin::EffectWindow *left = naturalAppOf(partner) == kept->first ? partner : active;
+            KWin::EffectWindow *right = left == partner ? active : partner;
+            if (!pairCardsIntoBento(output, left, right, BentoSidePlacement{false, true})) return false;
+            const bool shared = m_desktopStage->setPaneShare(output->name(), left, kept->second);
+            qInfo() << "Kadunce" << Revision << (shared ? "pairs" : "pairs, could not size,") << logNameOf(left)
+                    << "at" << kept->second << "beside" << logNameOf(right) << "as the key last ended them";
+            return true;
+        }
+    }
     const bool swap = partner && partner != active && wantsTheLargerPane(partner, active);
     if (swap)
         qInfo() << "Kadunce" << Revision << "gives" << logNameOf(partner) << "the larger pane over"
@@ -384,8 +398,8 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
     KWin::EffectWindow *lead = swap ? partner : active;
     KWin::EffectWindow *beside = swap ? active : partner;
     if (!pairCardsIntoBento(output, lead, beside, BentoSidePlacement{false, true})) return false;
-    // The split the person gave these two last, by a divider or as they stood
-    // at sign-out, comes back with them; not known, they stand as halves.
+    // The split these two stood at when the session ended comes back with
+    // them; not known, they stand as halves.
     const auto last = lastShareOf(lead, output);
     const double share = last ? *last : .5;
     if (m_desktopStage->setPaneShare(output->name(), lead, share))
@@ -394,14 +408,16 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
     return true;
 }
 
+QString Effect::pairKey(const QString &a, const QString &b)
+{
+    return a < b ? a + QLatin1Char('|') + b : b + QLatin1Char('|') + a;
+}
+
 std::optional<double> Effect::lastShareOf(KWin::EffectWindow *window, KWin::LogicalOutput *output) const
 {
+    // A width taught by one app alone (a lone card, another pairing) says
+    // nothing of this pair, so only the share it stood at in a pair counts.
     if (!window || !output) return std::nullopt;
-    (void)naturalNeedForDesktopStage(window, output); // reads the taught widths once
-    const QString key = naturalWidthKey(naturalAppOf(window), output->geometry().width());
-    const double area = workAreaForCardStage(output).width();
-    if (!key.isEmpty() && area > 0 && m_naturalWidths.value(key, 0.0) > 0.0)
-        return std::clamp(m_naturalWidths.value(key) / area, 0.0, 1.0);
     if (const auto *remembered = rememberedAtSignOut(window);
         remembered && remembered->share > 0.0 && remembered->share < 1.0 && remembered->role == Memory::Role::Pane)
         return remembered->share;
@@ -417,11 +433,6 @@ bool Effect::wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *
         return size == QLatin1String("third") ? 1 : size == QLatin1String("half") ? 2
              : size == QLatin1String("twoThirds") ? 3 : 0;
     };
-    // The width the person last gave either, by a divider, decides first.
-    if (KWin::LogicalOutput *output = window->screen()) {
-        if (const auto taught = lastShareOf(window, output)) return *taught > .5;
-        if (const auto taught = lastShareOf(than, output)) return *taught < .5;
-    }
     const auto *mine = rememberedAtSignOut(window);
     const auto *theirs = rememberedAtSignOut(than);
     if (mine && theirs && rank(mine->size) > 0 && rank(theirs->size) > 0 && rank(mine->size) != rank(theirs->size))
@@ -602,6 +613,19 @@ void Effect::toggleBento()
         ? m_cardStage->activeCardIdentity() : nullptr;
     qInfo() << "Kadunce" << Revision << "Meta+B on" << target->name() << "with a layout of"
             << former.size() << (inFront ? QString(QStringLiteral("behind ") + logNameOf(inFront)) : QStringLiteral("shown"));
+    // The split of a pair the key ends comes back when the key pairs them again.
+    if (former.size() == 2 && former.at(0) && former.at(1)) {
+        KWin::EffectWindow *left = former.at(0)->frameGeometry().x() <= former.at(1)->frameGeometry().x()
+            ? former.at(0).data() : former.at(1).data();
+        KWin::EffectWindow *right = left == former.at(0).data() ? former.at(1).data() : former.at(0).data();
+        const double area = workAreaForCardStage(target).width();
+        if (area > 0) {
+            const double share = std::round(left->frameGeometry().width() / area * 1000.0) / 1000.0;
+            m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), share});
+            qInfo() << "Kadunce" << Revision << "keeps the split of" << logNameOf(left) << share << "beside"
+                    << logNameOf(right) << "for the key to pair them again";
+        }
+    }
     (void)m_desktopStage->toggleOnOutput(target->name());
     observeCardOwnership();
     // §11, Every display: a layout ended by the key leaves its windows as
