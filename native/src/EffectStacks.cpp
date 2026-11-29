@@ -385,9 +385,12 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
     KWin::EffectWindow *beside = swap ? active : partner;
     if (!pairCardsIntoBento(output, lead, beside, BentoSidePlacement{false, true})) return false;
     // The split the person gave these two last, by a divider or as they stood
-    // at sign-out, comes back with them.
-    if (const auto share = lastShareOf(lead, output); share && m_desktopStage->setPaneShare(output->name(), lead, *share))
-        qInfo() << "Kadunce" << Revision << "gives" << logNameOf(lead) << *share << "of the width it had last";
+    // at sign-out, comes back with them; not known, they stand as halves.
+    const auto last = lastShareOf(lead, output);
+    const double share = last ? *last : .5;
+    if (m_desktopStage->setPaneShare(output->name(), lead, share))
+        qInfo() << "Kadunce" << Revision << "gives" << logNameOf(lead) << share
+                << (last ? "of the width it had last" : "of the width, as halves");
     return true;
 }
 
