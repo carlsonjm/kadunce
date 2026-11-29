@@ -15,8 +15,7 @@ namespace
 // Off unless asked for (TESTING.md § Confirming the running build): what the
 // pointer is over near a display's top edge, read on every motion there.
 Q_LOGGING_CATEGORY(KaduncePointer, "kadunce.pointer", QtWarningMsg)
-// The shape a window's border asks the pointer for. KWin 6.8 no longer
-// exposes it, and there it reads as none.
+// The shape a window's border asks the pointer for; KWin 6.8 no longer exposes it, so it reads as none.
 template<typename Window>
 QByteArray borderCursorName(Window *window)
 {
@@ -518,8 +517,7 @@ void Effect::relayoutTable()
     // A name cleared while it is typed offers to remove the workspace; KDE
     // keeps at least one.
     const bool removable = m_tableRenaming >= 0 && m_tableRenameText.trimmed().isEmpty() && manager->count() > 1;
-    // With saved Layouts, + hangs the empty workspace it makes and each
-    // Layout as cards; with none it makes the workspace at once.
+    // With saved Layouts, + hangs a new empty workspace and each Layout as cards; with none it makes one at once.
     QList<TableCardContent> plusCards;
     const QList<TableSavedLayout> layouts = m_tableLayouts ? m_tableLayouts->layouts() : QList<TableSavedLayout>();
     if (plus && !layouts.isEmpty()) {
@@ -527,7 +525,7 @@ void Effect::relayoutTable()
         for (const TableSavedLayout &layout : layouts) plusCards.append({layout.name, layoutWindowsLine(layout.windows), 0});
     }
     m_tableLayout = layoutTable(tableDisplay().size(), tabs, cards, m_table.carrying() ? i18n("New") : QString(),
-        i18n("Empty, right click to name it"),
+        tableEmptyHint(),
         TableMetrics{&TablePresenter::measure}, plus, removable ? i18n("Remove workspace") : QString(), plusCards);
     QList<double> tabCentres;
     for (const QRectF &tab : std::as_const(m_tableLayout.tabs)) tabCentres.append(tab.center().x());
@@ -720,8 +718,7 @@ void Effect::refreshTable()
             model[QStringLiteral("empty")] = QVariantMap{
                 {QStringLiteral("visible"), true}, {QStringLiteral("x"), empty.x()}, {QStringLiteral("y"), empty.y()},
                 {QStringLiteral("width"), empty.width()}, {QStringLiteral("height"), empty.height()},
-                {QStringLiteral("text"), m_tableWorkspaces[tray].named ? i18n("Empty. Named, so it stays.")
-                                                                         : i18n("Empty, right click to name it")},
+                {QStringLiteral("text"), m_tableWorkspaces[tray].named ? i18n("Empty. Named, so it stays.") : tableEmptyHint()},
             };
         }
     }
@@ -819,11 +816,15 @@ void Effect::refreshTable()
     syncSpokenLine();
 }
 
+QString Effect::tableEmptyHint() const { // by what reached Table last: a finger holds, a pointer right-clicks
+    return m_tablePressTouch ? i18n("Empty, hold its tab to name it") : i18n("Empty, right click to name it"); }
+
 void Effect::openTable(bool sticky, KWin::LogicalOutput *output)
 {
     if (m_table.isOpen()) return;
     m_tableOutput = output ? output : tabletOutput();
     if (!m_tableOutput) return;
+    m_tablePressTouch = false; // a finger's pull says so after this
     // Nothing begun elsewhere may still be in hand.
     if (m_carryRuntime) m_carryRuntime->cancel();
     readTableWorkspaces();
@@ -909,10 +910,9 @@ bool Effect::aboveActiveCardForInput(const QPointF &position) const
 
 void Effect::beginTableFromInput(const QPointF &position)
 {
-    // Table comes down where it is pulled, so the finger stays on its tabs:
-    // from a touchscreen's own top edge, on that touchscreen's display.
+    // Table comes down where the finger pulls it, on that touchscreen's display.
     openTable(false, KWin::effects->screenAt(position.toPoint()));
-    m_tableStrokeFrom = position;
+    m_tablePressTouch = true; m_tableStrokeFrom = position;
 }
 
 void Effect::pressTableFromInput(const QPointF &position, bool touch)

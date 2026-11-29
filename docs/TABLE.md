@@ -23,7 +23,8 @@ window is in `CARD-LIFECYCLE.md`.
   layout.
 - A new workspace is named for the application of the card that made it; one
   made empty with `+` is New, in Table and on the context line, until its
-  first application names it, and Table stays open on its tab. The name and
+  first application names it, and Table stays open on its tab. Empty, it
+  says how to name it: hold its tab by finger, else right-click. The name and
   KDE's desktop number are the whole label. A fresh install's first workspace
   is Home.
 - With saved Layouts, `+` hangs Empty workspace, which makes New, and each

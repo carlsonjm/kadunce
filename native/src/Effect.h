@@ -781,7 +781,7 @@ private:
     QPointer<KWin::SurfaceInterface> m_tableTextFocus;
     // A menu bar's press held still becomes a rename.
     QTimer m_tableHold;
-    bool m_tablePressTouch = false;
+    bool m_tablePressTouch = false; [[nodiscard]] QString tableEmptyHint() const;
     // Stacks carried by Table to a desktop, front to back, by desktop id: cards when it is next shown, restacked.
     QHash<QString, QList<QList<QPointer<KWin::EffectWindow>>>> m_pendingDecks;
     QHash<QString, QList<QPointer<KWin::EffectWindow>>> m_sentAhead; // sent by the keys, shown on entering
