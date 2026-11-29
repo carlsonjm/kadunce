@@ -6,6 +6,7 @@
 // What the desktop stage's source files share. Not for the Effect.
 #include "DesktopStageController.h"
 #include "LogName.h"
+#include "StageFocus.h"
 #include "DesktopZones.h"
 #include "BentoCompositeGeometry.h"
 #include "BentoSessionTransfer.h"

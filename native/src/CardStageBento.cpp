@@ -520,7 +520,7 @@ void CardStageController::release()
         && releasedWindow->isOnCurrentDesktop()
         && KWin::effects->sessionState() == KWin::SessionState::Normal) {
         KWin::workspace()->raiseWindow(releasedWindow->window());
-        KWin::workspace()->activateWindow(releasedWindow->window(), true);
+        focusShownWindow(releasedWindow->window());
         qInfo() << "Kadunce fullscreen release: direct scene, restored focus"
                 << logNameOf(releasedWindow) << releasedWindow->frameGeometry();
     }

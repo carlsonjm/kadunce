@@ -6,6 +6,7 @@
 // What the card stage's source files share. Not for the Effect.
 #include "CardStageController.h"
 #include "LogName.h"
+#include "StageFocus.h"
 
 #include "ActiveStep.h"
 #include "RowCardTarget.h"

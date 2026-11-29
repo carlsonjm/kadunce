@@ -252,6 +252,10 @@ bool Effect::claimLayoutWindow(KWin::EffectWindow *window)
     KWin::LogicalOutput *output = screenNamed(displayOfGroup(m_layoutRun, slot ? slot->group : -1, m_layoutOutput));
     if (output && window->window() && window->screen() != output) window->window()->sendToOutput(output);
     qInfo() << "Kadunce" << Revision << "layout sent" << logNameOf(window) << "to" << (window->screen() ? window->screen()->name() : QString());
+    // On a workspace left before it opened, nothing there admits it as a card:
+    // standing on that workspace and display is its place, and the workspace
+    // takes it as a card when it is next shown.
+    if (desktop && desktop != KWin::effects->currentDesktop()) (void)m_layoutRun->admitted(id);
     return true;
 }
 

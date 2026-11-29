@@ -531,7 +531,7 @@ bool DesktopStageController::handoffWindowToOutput(
         if (!applyNativePlacement(client.data(), target.data(), destinationGeometry, valid)) return true;
         KWin::workspace()->raiseWindow(client);
         if (!valid()) return true;
-        KWin::workspace()->activateWindow(client, true);
+        focusShownWindow(client);
         if (!valid()) return true;
         auto source = m_sessions.find(sourceKey);
         if (source != m_sessions.end() && !applySession(source.value(), false)) return true;

@@ -698,9 +698,9 @@ bool CardStageController::enterActive()
     KWin::workspace()->raiseWindow(client);
     const QPointer<KWin::EffectWindow> keep = std::exchange(m_focusAfterActive, nullptr);
     if (keep && !keep->isDeleted() && keep->window() && !keep->isMinimized())
-        KWin::workspace()->activateWindow(keep->window(), true);
+        focusShownWindow(keep->window());
     else
-        KWin::workspace()->activateWindow(client, true);
+        focusShownWindow(client);
     qInfo() << "Kadunce" << Revision
             << "entered interactive Active with" << logNameOf(effectWindow);
     return true;
@@ -1161,7 +1161,7 @@ bool CardStageController::admitTransferredWindowToTablet(
     if (!m_active) {
         KWin::workspace()->raiseWindow(client);
         if (!valid()) return true;
-        KWin::workspace()->activateWindow(client, true);
+        focusShownWindow(client);
         return true;
     }
     // Reuse the same centered insertion and settling sequence as app launches.
@@ -1586,7 +1586,7 @@ void CardStageController::handleActiveGeometryChanged(
             if (display && m_host->holdsOwnCardsForCardStage(display)
                 && (m_host->moveCardToDisplayForCardStage(moved, display)
                     || giveCardToDisplay(moved, display))) {
-                KWin::effects->activateWindow(moved);
+                focusShownWindow(moved->window());
                 return;
             }
             (void)releaseCard(moved, false);
