@@ -263,6 +263,9 @@ public:
     bool beginRail(QPointF position);
     void updateRail(QPointF position);
     void finishRail(bool commit);
+    // Two full-height panes side by side on `outputName`: `window` takes
+    // `share` of the width, the other the rest, as a divider moved there would.
+    bool setPaneShare(const QString &outputName, KWin::EffectWindow *window, double share);
     // The host's choice between drawn zones and filling changed: every layout
     // on a display without cards is laid out again under it.
     void zoneModeChanged();

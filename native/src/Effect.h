@@ -193,7 +193,7 @@ private Q_SLOTS:
     // Search floating, as Tettegouche says it is shown or hidden.
     void floatingLauncherShown(bool shown);
     [[nodiscard]] KWin::LogicalOutput *externalDesktopOutput() const;
-    bool pairActiveCardIntoBento(KWin::LogicalOutput *output); [[nodiscard]] bool wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const;
+    bool pairActiveCardIntoBento(KWin::LogicalOutput *output); [[nodiscard]] bool wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const; [[nodiscard]] std::optional<double> lastShareOf(KWin::EffectWindow *window, KWin::LogicalOutput *output) const;
     bool pairActiveCardIntoBento(KWin::LogicalOutput *output, BentoSidePlacement side, bool walkLeft);
 
 public Q_SLOTS:

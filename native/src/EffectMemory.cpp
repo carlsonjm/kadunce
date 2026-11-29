@@ -127,6 +127,8 @@ Memory::RememberedSession Effect::captureWorkspace()
         const auto shape = window->frameGeometry();
         const QRectF frame(shape.x(), shape.y(), shape.width(), shape.height());
         entry.size = Memory::sizeClass(frame.width(), area.width());
+        // Rounded, so a periodic save finds a pane that has not moved unchanged.
+        entry.share = area.width() > 0 ? std::round(frame.width() / area.width() * 1000.0) / 1000.0 : 0.0;
         entry.minimized = window->isMinimized();
         entry.active = window == focused;
         if (DesktopSession *holder = sessionHolding(window)) {
@@ -363,6 +365,17 @@ void Effect::restoreSignInPair(const QList<SignInHeld> &held)
 void Effect::placeSignInPane(QList<Memory::ReadyPlacement> pair, int index)
 {
     if (index >= pair.size()) {
+        // Each pane at the exact share it had, not only its side.
+        const Memory::ReadyPlacement &first = pair.first();
+        KWin::EffectWindow *left = nullptr;
+        for (KWin::EffectWindow *candidate : KWin::effects->stackingOrder())
+            if (candidate && !candidate->isDeleted() && windowIdentity(candidate) == first.windowId) left = candidate;
+        const auto *remembered = left ? rememberedAtSignOut(left) : nullptr;
+        if (left && remembered && remembered->share > 0.0 && remembered->share < 1.0) {
+            const bool shared = m_desktopStage->setPaneShare(first.step.output, left, remembered->share);
+            qInfo() << "Kadunce" << Revision << (shared ? "gives" : "could not give") << logNameOf(left)
+                    << remembered->share << "of the width it had at sign-out";
+        }
         for (const auto &ready : std::as_const(pair))
             if (ready.step.active) (void)activateApplicationWindow(ready.windowId);
         return;

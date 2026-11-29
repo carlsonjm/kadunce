@@ -377,12 +377,32 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
     // The window with more to show takes the larger, left pane, whichever of
     // the two is in use: the one wider when they last stood together, else
     // the kind of app that stands wider, else the one that needs more room.
-    if (partner && partner != active && wantsTheLargerPane(partner, active)) {
+    const bool swap = partner && partner != active && wantsTheLargerPane(partner, active);
+    if (swap)
         qInfo() << "Kadunce" << Revision << "gives" << logNameOf(partner) << "the larger pane over"
                 << logNameOf(active) << "as it has more to show";
-        return pairCardsIntoBento(output, partner, active, BentoSidePlacement{false, true});
-    }
-    return pairCardsIntoBento(output, active, partner, BentoSidePlacement{false, true});
+    KWin::EffectWindow *lead = swap ? partner : active;
+    KWin::EffectWindow *beside = swap ? active : partner;
+    if (!pairCardsIntoBento(output, lead, beside, BentoSidePlacement{false, true})) return false;
+    // The split the person gave these two last, by a divider or as they stood
+    // at sign-out, comes back with them.
+    if (const auto share = lastShareOf(lead, output); share && m_desktopStage->setPaneShare(output->name(), lead, *share))
+        qInfo() << "Kadunce" << Revision << "gives" << logNameOf(lead) << *share << "of the width it had last";
+    return true;
+}
+
+std::optional<double> Effect::lastShareOf(KWin::EffectWindow *window, KWin::LogicalOutput *output) const
+{
+    if (!window || !output) return std::nullopt;
+    (void)naturalNeedForDesktopStage(window, output); // reads the taught widths once
+    const QString key = naturalWidthKey(naturalAppOf(window), output->geometry().width());
+    const double area = workAreaForCardStage(output).width();
+    if (!key.isEmpty() && area > 0 && m_naturalWidths.value(key, 0.0) > 0.0)
+        return std::clamp(m_naturalWidths.value(key) / area, 0.0, 1.0);
+    if (const auto *remembered = rememberedAtSignOut(window);
+        remembered && remembered->share > 0.0 && remembered->share < 1.0 && remembered->role == Memory::Role::Pane)
+        return remembered->share;
+    return std::nullopt;
 }
 
 bool Effect::wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const
@@ -394,6 +414,11 @@ bool Effect::wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *
         return size == QLatin1String("third") ? 1 : size == QLatin1String("half") ? 2
              : size == QLatin1String("twoThirds") ? 3 : 0;
     };
+    // The width the person last gave either, by a divider, decides first.
+    if (KWin::LogicalOutput *output = window->screen()) {
+        if (const auto taught = lastShareOf(window, output)) return *taught > .5;
+        if (const auto taught = lastShareOf(than, output)) return *taught < .5;
+    }
     const auto *mine = rememberedAtSignOut(window);
     const auto *theirs = rememberedAtSignOut(than);
     if (mine && theirs && rank(mine->size) > 0 && rank(theirs->size) > 0 && rank(mine->size) != rank(theirs->size))

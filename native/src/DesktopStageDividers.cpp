@@ -416,6 +416,42 @@ void DesktopStageController::finishRail(bool commit)
     KWin::effects->addRepaintFull();
 }
 
+bool DesktopStageController::setPaneShare(const QString &outputName, KWin::EffectWindow *window, double share)
+{
+    auto found = m_sessions.find(outputName);
+    KWin::LogicalOutput *output = outputForKey(outputName);
+    if (found == m_sessions.end() || m_railDrag || !output || !window || !window->window()) return false;
+    Session &session = found.value();
+    if (session.windows.size() != 2 || session.rects.size() != 2 || !session.zones.isEmpty()) return false;
+    const int mine = session.windows.indexOf(window);
+    KWin::EffectWindow *otherWindow = mine >= 0 ? session.windows.at(1 - mine).data() : nullptr;
+    if (mine < 0 || !otherWindow || !otherWindow->window()) return false;
+    BentoRect a = session.rects[std::size_t(mine)];
+    BentoRect b = session.rects[std::size_t(1 - mine)];
+    if (std::abs(a.height - 1.0) > .002 || std::abs(b.height - 1.0) > .002) return false;
+    const double width = stageArea(output).width();
+    if (width <= 0) return false;
+    // Neither pane narrower than its window allows.
+    const double least = window->window()->clientSizeToFrameSize(window->window()->minSize()).width() / width;
+    const double most = 1.0 - otherWindow->window()->clientSizeToFrameSize(otherWindow->window()->minSize()).width() / width;
+    if (least > most) return false;
+    share = std::clamp(share, std::max(least, .1), std::min(most, .9));
+    const bool left = a.x < b.x;
+    a.width = share;
+    b.width = 1.0 - share;
+    a.x = left ? 0.0 : 1.0 - share;
+    b.x = left ? share : 0.0;
+    session.rects[std::size_t(mine)] = a;
+    session.rects[std::size_t(1 - mine)] = b;
+    if (session.placed && session.placed->columns.size() == 2) {
+        bentoColumnsSetShare(*session.placed, left ? 0 : 1, share);
+        bentoColumnsSetShare(*session.placed, left ? 1 : 0, 1.0 - share);
+    }
+    m_applicationGuard.invalidate();
+    if (applySession(session, false)) scheduleSettle();
+    return true;
+}
+
 void DesktopStageController::adjustRail(Session &session,
                              KWin::EffectWindow *window,
                              const KWin::RectF &start,
