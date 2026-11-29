@@ -235,10 +235,11 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
     // drawn smaller keeps the pointer where it holds it.
     std::optional<QSizeF> card;
     if (pointer && display && size.width() > 0) {
-        const double width = std::min(size.width(),
-            std::clamp(display->geometry().width() * CardShare, CardNarrowest, CardWidest));
-        const double scale = width / size.width();
-        card = QSizeF(width, size.height() * scale);
+        // A narrow window's card is held to three quarters as tall as the
+        // widest card is wide, so no card stands taller than it is wide.
+        const double width = std::clamp(display->geometry().width() * CardShare, CardNarrowest, CardWidest);
+        const double scale = std::min({1.0, width / size.width(), width * 0.75 / size.height()});
+        card = size * scale;
         grab *= scale;
     }
     client->moveResize(KWin::RectF(point - grab, size));
