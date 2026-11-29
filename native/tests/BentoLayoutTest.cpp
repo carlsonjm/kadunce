@@ -690,11 +690,12 @@ int main()
         bentoColumnsJoin(fourth, 4);
         require(shape(fourth) == std::vector<std::vector<int>>{{1, 2}, {3, 4}},
             "A fourth card did not join the column holding fewest");
-        // Beside never makes a third strip: with two columns standing it
-        // goes over that edge's column.
         bentoColumnsPlace(fourth, 4, leftBeside);
-        require(shape(fourth) == std::vector<std::vector<int>>{{4, 1, 2}, {3}},
-            "Beside on the left beside two columns did not go over the left column");
+        require(shape(fourth) == std::vector<std::vector<int>>{{4}, {1, 2}, {3}},
+            "Beside on the left after a fourth card did not take the left edge");
+        bentoColumnsPlace(fourth, 3, leftUnder);
+        require(shape(fourth) == std::vector<std::vector<int>>{{4, 3}, {1, 2}},
+            "Under on the left after a fourth card did not join the left column");
 
         // Under on the other side starts a column there; beside on the left
         // goes first; a card leaving opens no room in a column of others.
@@ -702,8 +703,8 @@ int main()
         require(shape(layout) == std::vector<std::vector<int>>{{1, 2, 4}, {3}},
             "Under on the left did not join the left edge column");
         bentoColumnsPlace(layout, 5, leftBeside);
-        require(shape(layout) == std::vector<std::vector<int>>{{5, 1, 2, 4}, {3}},
-            "Beside on the left beside two columns made a third strip");
+        require(shape(layout) == std::vector<std::vector<int>>{{5}, {1, 2, 4}, {3}},
+            "Beside on the left did not take its own column at the left edge");
         bentoColumnsRemove(layout, 5);
         bentoColumnsRemove(layout, 3);
         require(shape(layout) == std::vector<std::vector<int>>{{1, 2, 4}} && !layout.alignRight,
@@ -739,11 +740,9 @@ int main()
             bentoColumnsPlace(crowded, 1, leftBeside);
             bentoColumnsPlace(crowded, 3, wide);
             bentoColumnsPlace(crowded, 2, narrow);
-            // Beside two columns it goes over the left one, never a third strip.
-            require(same(*placeOf(crowded, 2), {0.0, 0.0, 0.25, 0.5})
-                    && same(*placeOf(crowded, 1), {0.0, 0.5, 0.25, 0.5})
-                    && same(*placeOf(crowded, 3), {0.25, 0.0, 0.75, 1.0}),
-                "The newest share did not win over an older one, or beside made a third strip");
+            require(same(*placeOf(crowded, 2), {0.0, 0.0, 0.25, 1.0})
+                    && same(*placeOf(crowded, 1), {0.25, 0.0, 0.375, 1.0}),
+                "The newest share did not win over an older one that left no room");
             bentoColumnsRemove(linked, 2);
             require(linked.shares.size() == 1 && same(*placeOf(linked, 1), {0.0, 0.0, 0.25, 1.0}),
                 "A narrowed card left alone did not keep its width");
