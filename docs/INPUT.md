@@ -64,7 +64,7 @@ bottom edge is theirs.
 | Let a held card go at the top edge | It becomes the Active card. |
 | Drag a window by its title bar to the top edge | It becomes the Active card, a pane leaving its layout; first, every window there becomes a card. |
 | Drag a window onto a card display | It becomes its card. |
-| Pull a tab out by touch | Its window follows like a title bar drag; let go elsewhere, it pairs with its source. |
+| Pull a tab out by touch or mouse | Its window follows like a title bar drag; let go, it settles as `PulledOutTab` says. |
 | Swipe in from a touchscreen's side edge | Sends that edge's key from Settings › Shortcuts › Edge swipes; with none, the window keeps it. |
 | Tap, click or swipe inward in the gap beside the Active card, or another display's lone card | The card before (left) or after (right) slides in, round a Stack's ring. |
 | Wheel in the gap beside the Active card | Up: the card before; down: the one after. |

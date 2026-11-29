@@ -473,10 +473,10 @@ private:
     bool nothingHoldsTheMove() const;
     // A window opened under a finger still pulling follows it (EffectTouchCarry.cpp).
     bool carryOpenedUnderFinger(KWin::EffectWindow *window, const std::function<void()> &admit, qint64 openedAt);
-    void admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit);
+    void admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit); bool carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, qint32 contact, QPointF point, const std::function<void()> &admit);
     void touchCarryLifted(qint32 id);
     void watchTouchCarry();
-    bool pairCarriedWithSource(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift);
+    bool pairCarriedWithSource(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift); bool settlePulledOut(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift);
     struct { QPointer<KWin::EffectWindow> window, passed, source; qint32 contact = -1; std::function<void()> admit; } m_touchCarry;
     void clearBentoMotions();
     // CARD-LIFECYCLE.md §8: a pane that yields to an arrival fades where it
