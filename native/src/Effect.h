@@ -193,7 +193,7 @@ private Q_SLOTS:
     // Search floating, as Tettegouche says it is shown or hidden.
     void floatingLauncherShown(bool shown);
     [[nodiscard]] KWin::LogicalOutput *externalDesktopOutput() const;
-    bool pairActiveCardIntoBento(KWin::LogicalOutput *output);
+    bool pairActiveCardIntoBento(KWin::LogicalOutput *output); [[nodiscard]] bool wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const;
     bool pairActiveCardIntoBento(KWin::LogicalOutput *output, BentoSidePlacement side, bool walkLeft);
 
 public Q_SLOTS:
@@ -840,7 +840,7 @@ private:
     qint64 m_sessionStartedMs = 0;
     [[nodiscard]] const Memory::RememberedWindow *rememberedAtSignOut(const KWin::EffectWindow *window) const;
     bool holdForSignIn(KWin::EffectWindow *window, const std::function<void()> &admit);
-    void settleSignIn(); [[nodiscard]] bool signInStillExpected() const;
+    void settleSignIn(); [[nodiscard]] bool signInStillExpected() const; void restoreSignInPair(const QList<SignInHeld> &held); // two panes left side by side come back so
     void completeBringBackForWindow(KWin::EffectWindow *window);
     void placeBroughtBack(QList<Memory::ReadyPlacement> ready);
     void finishBringBackIfDone();

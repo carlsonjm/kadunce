@@ -331,6 +331,43 @@ void Effect::settleSignIn()
     }
     if (shown && !shown->isDeleted()) KWin::effects->activateWindow(shown);
     revealSignInFront(shown);
+    restoreSignInPair(held);
+}
+
+void Effect::restoreSignInPair(const QList<SignInHeld> &held)
+{
+    // Two windows that stood side by side as panes on one display at sign-out
+    // stand so again, the wider one in the larger pane on the side it had,
+    // rather than coming back as cards one behind the other.
+    QList<QPointer<KWin::EffectWindow>> panes;
+    for (const auto &entry : held) {
+        const auto *remembered = rememberedAtSignOut(entry.window);
+        if (remembered && remembered->role == Memory::Role::Pane) panes.append(entry.window);
+    }
+    if (panes.size() != 2) {
+        if (!panes.isEmpty())
+            qInfo() << "Kadunce" << Revision << "the session reopened" << panes.size()
+                    << "windows that stood as panes; only a pair is put back as it stood";
+        return;
+    }
+    QTimer::singleShot(0, this, [this, panes] {
+        if (!panes.at(0) || !panes.at(1) || panes.at(0)->isDeleted() || panes.at(1)->isDeleted()) return;
+        const bool firstLarger = wantsTheLargerPane(panes.at(0), panes.at(1));
+        KWin::EffectWindow *large = firstLarger ? panes.at(0) : panes.at(1);
+        KWin::EffectWindow *small = firstLarger ? panes.at(1) : panes.at(0);
+        const auto *remembered = rememberedAtSignOut(large);
+        KWin::LogicalOutput *output = remembered ? screenNamed(remembered->output) : nullptr;
+        bool paired = false;
+        if (output && large->screen() == output && small->screen() == output) {
+            SessionScope scope(this, m_scopedSession, stageKeyFor(output));
+            paired = m_cardStage->liveCardIndex(large) >= 0 && m_cardStage->liveCardIndex(small) >= 0
+                && pairCardsIntoBento(output, large, small,
+                       BentoSidePlacement{remembered->side == QLatin1String("right"), true});
+            if (paired) observeCardOwnership();
+        }
+        qInfo() << "Kadunce" << Revision << (paired ? "put back" : "could not put back") << "the pair"
+                << logNameOf(large) << "in the larger pane with" << logNameOf(small) << "as they stood at sign-out";
+    });
 }
 
 void Effect::cancelBringBack(const QString &requestToken)
