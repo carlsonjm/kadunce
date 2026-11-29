@@ -38,7 +38,8 @@ constexpr double CardWidest = 420.0;
 constexpr double PopFromShare = 0.5;
 constexpr double PopFromHeight = 26.0;
 constexpr int PopMs = 180;
-// Until its page is drawn, the card stays that bar; at the longest this long.
+// Until its page is drawn, the card is not drawn (the browser's piece of the
+// tab stands under the pointer); at the longest this long.
 constexpr int PopWaitMs = 500;
 
 QString touchUnderName(const QPointF &point)
@@ -325,6 +326,12 @@ bool Effect::carryCardReady(const QString &token)
     m_carryCardPop.start();
     KWin::effects->addRepaintFull();
     return true;
+}
+
+bool Effect::carryCardWaiting() const
+{
+    // Taken, but its page not yet drawn: its tab's piece is under the pointer.
+    return m_carryCardSize && m_carryCardHeld.isValid() && !m_carryCardPop.isValid();
 }
 
 bool Effect::carryCardPopping() const

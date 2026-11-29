@@ -1641,7 +1641,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
             : carryPaintPlan(carryDrawnRect(), carryDrawnRect().topLeft(), QRectF(m_paintingOutput->geometry()));
         // A window just opened shows only where the panes have drawn back.
         const bool opening = plan && settle && revealOpening(window, plan->clip, data);
-        if (!plan || plan->clip.isEmpty()) return paintResult(true);
+        if (!plan || plan->clip.isEmpty() || (window == m_carriedWindow && !drawnAt && carryCardWaiting())) return paintResult(true); // a pulled-out tab's card shows once its page is drawn
         KWin::Rect logicalRegion = window->expandedGeometry().toRect();
         // Leaning into a Stack it would join, it shrinks to 80% about the
         // pointer and tilts 1.5 degrees about its centre.
