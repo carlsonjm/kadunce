@@ -141,7 +141,7 @@ void Effect::handleWindowDesktopsChanged(KWin::EffectWindow *window)
 {
     if (!window || window->isDeleted()) return;
     DesktopSession *holder = sessionHolding(window);
-    if (holder && bringHereInstead(window, holder->desktop)) return;
+    if (holder && bringHereInstead(window, holder->desktop, applicationIdentity(window))) return;
     // A window a workspace holds that stands on a second one too: named, so
     // whatever put it there is found (it was KDE's own key on a pane).
     if (holder && !window->isOnAllDesktops() && window->desktops().size() > 1)

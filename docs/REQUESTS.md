@@ -206,6 +206,10 @@ room its display gives panes; and `pictureX`, `pictureY`, `pictureWidth` and
 `pictureHeight`, where its front window was drawn in shares of the display,
 for a picture only; and `shown` for a pane, the card in use, or a window
 in view. A group sent without a place goes to the display in use.
+An application already open on this workspace, or one that keeps a single
+window open on another, is in `alreadyOpen` and its window goes to its place;
+one whose desktop entry offers New window, open only on other workspaces, is
+launched for a window of its own.
 
 ### Reading the desk
 

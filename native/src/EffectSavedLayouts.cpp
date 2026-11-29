@@ -8,6 +8,7 @@
 // arranging a desk from groups as the requester launches what is not running
 // (SavedLayout.h, docs/REQUESTS.md § Saved layouts).
 #include "EffectInternal.h"
+#include "NewWindowApps.h"
 
 #include <QDBusArgument>
 #include <QTimer>
@@ -188,17 +189,21 @@ QVariantMap Effect::arrangeLayout(const QString &requestToken, const QList<QVari
     for (auto it = stack.crbegin(); it != stack.crend(); ++it) {
         KWin::EffectWindow *window = *it;
         if (!window || window->isDeleted() || window->isMinimized()) continue;
-        // An app open on another workspace is brought over, not launched:
-        // one that keeps a single window would only raise it where it is.
+        // An app that keeps a single window and is open on another workspace
+        // is brought over, not launched: launched, it would only raise that
+        // window where it is. One that offers New window, a terminal or a
+        // browser, opens a fresh one, leaving the other workspace's alone.
         const QString app = layoutAppIdentity(window, true);
-        if (!app.isEmpty()) open.append({app, windowIdentity(window)});
+        if (!app.isEmpty() && (window->isOnCurrentDesktop() || !offersNewWindow(app)))
+            open.append({app, windowIdentity(window)});
     }
     // A minimized window still stands for its app, after every one shown.
     for (auto it = stack.crbegin(); it != stack.crend(); ++it) {
         KWin::EffectWindow *window = *it;
         if (!window || window->isDeleted() || !window->isMinimized()) continue;
         const QString app = layoutAppIdentity(window, true);
-        if (!app.isEmpty()) open.append({app, windowIdentity(window)});
+        if (!app.isEmpty() && (window->isOnCurrentDesktop() || !offersNewWindow(app)))
+            open.append({app, windowIdentity(window)});
     }
     const auto plan = SavedLayouts::planArrangement(groups, open);
     KWin::VirtualDesktop *desktop = KWin::effects->currentDesktop();
