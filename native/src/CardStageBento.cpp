@@ -47,7 +47,9 @@ void CardStageController::toggle(bool)
     m_restoredMinimizations.clear();
     rebuildLiveCards();
     if (m_workspace.windows().isEmpty()) {
-        openEmptySpread("nothing is open on its display");
+        // Only a card display has a Spread; plain monitors open none.
+        if (m_host->tabletOutputForCardStage()) openEmptySpread("nothing is open on its display");
+        else qInfo() << "Kadunce" << Revision << "has no card display to open Spread on";
         return;
     }
     m_active = true;

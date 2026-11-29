@@ -197,6 +197,8 @@ public:
  }
 public Q_SLOTS:
  void closeWindow() { QApplication::closeAllWindows(); }
+ // Takes its own window away and stays on the bus, for a desktop with nothing open.
+ void hideMain() { QApplication::setQuitOnLastWindowClosed(false); hide(); }
  void armMove() { moveArmed = true; }
  void armMoveOf(const QString &title) {
   for (auto *w : QApplication::topLevelWidgets())

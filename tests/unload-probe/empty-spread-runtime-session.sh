@@ -27,6 +27,9 @@ probe pointer 600 400
 client_pid=$!
 trap 'kill "$client_pid" 2>/dev/null || true' EXIT
 sleep 1
+# The client's own window goes, so nothing is open; it stays to open others.
+client hideMain
+sleep .3
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kwin4_effect_kadunce
 sleep .8
 
