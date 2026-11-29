@@ -1146,7 +1146,7 @@ int CardStageController::rowHeadingId() const
     if (spread.count() <= 0) return 0;
     if (m_row.still()) return spread.idAtOffset(0);
     const RowStops row = rowStops(m_host->tabletOutputForCardStage());
-    const int entry = rowStopIndex(row, m_row.moving() ? m_row.target : nearestRowStop(row, m_row.position));
+    const int entry = rowStopIndex(row, m_row.moving() ? rowBoundFor(m_row, row) : nearestRowStop(row, m_row.position));
     return entry < 0 ? spread.idAtOffset(0) : spread.idAtOffset(entry - m_workspace.selectedIndex());
 }
 

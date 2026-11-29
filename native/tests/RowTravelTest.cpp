@@ -148,6 +148,16 @@ int main() {
         check(rowStopIndex(row, now.position) >= 0, "instant row stopped between cards");
         check(now.position == later.position, "instant row landed on a different card");
     }
+    // A row thrown past an end names that end as where it goes, at once:
+    // the card a coast is bound for is the one it comes to rest on.
+    for (double speed : {30000.0, -30000.0}) {
+        RowMotion thrown = held(1744);
+        releaseRow(thrown, row, speed);
+        check(thrown.mode == RowMotion::Mode::Coast, "hard throw did not coast");
+        const double bound = rowBoundFor(thrown, row);
+        check(bound == (speed > 0 ? row.last() : row.first()), "coast is not bound for its end");
+        check(bound == settle(thrown, row).position, "coast came to rest elsewhere than it was bound");
+    }
 
     // Release speed comes from the stroke's last moments, not its start.
     StrokeVelocity velocity;
