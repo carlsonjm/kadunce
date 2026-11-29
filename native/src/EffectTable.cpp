@@ -42,12 +42,6 @@ const char *tableActionName(TableAction::Kind kind)
     return "nothing";
 }
 
-// What + calls the workspace it makes until an application names it.
-QString newWorkspaceName()
-{
-    return i18nc("@label a workspace Table made empty, before an application names it", "New");
-}
-
 // A saved Layout's line under its name on its card under +.
 QString layoutWindowsLine(int windows)
 {
@@ -62,13 +56,6 @@ QString appIconName(const QString &app)
     return service ? service->icon() : QString();
 }
 
-// KDE names a desktop it makes "Desktop N", and + calls one New. Table treats
-// either as no name yet: an application opened there names it.
-bool unnamedDesktop(const QString &name)
-{
-    static const QRegularExpression kdeDefault(QStringLiteral("^Desktop \\d+$"));
-    return name.trimmed().isEmpty() || kdeDefault.match(name).hasMatch() || name == newWorkspaceName();
-}
 }
 
 void Effect::handleDesktopChanged(KWin::VirtualDesktop *previous, KWin::VirtualDesktop *current)
@@ -484,7 +471,7 @@ void Effect::readTableWorkspaces()
         if (!workspace.desktop || workspace.name.isEmpty() || workspace.named
             || workspace.name == workspace.desktop->name()
             || !unnamedDesktop(workspace.desktop->name())) continue;
-        workspace.desktop->setName(workspace.name);
+        nameAfterApplication(workspace.desktop, workspace.name);
         renamed = true;
     }
     if (renamed) KWin::VirtualDesktopManager::self()->save();

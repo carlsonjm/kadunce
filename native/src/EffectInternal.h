@@ -663,4 +663,9 @@ inline QRectF offerPicture(const QRectF &tile, const QSizeF &card)
     return QRectF(tile.center() - QPointF(fitted.width() / 2, fitted.height() / 2), fitted);
 }
 
+// What Table's + calls the workspace it makes until an application names it,
+// and whether a desktop's name is a placeholder still (EffectNames.cpp).
+QString newWorkspaceName();
+bool unnamedDesktop(const QString &name);
+
 } // namespace Kadunce

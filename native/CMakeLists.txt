@@ -76,6 +76,8 @@ kcoreaddons_add_plugin(kwin4_effect_kadunce
         src/EffectInternal.h
         src/EffectDisplays.cpp
         src/EffectTable.cpp
+        src/EffectNames.cpp
+        src/WorkspaceNames.h
         src/EffectCarry.cpp
         src/EffectStacks.cpp
         src/EffectInput.cpp
@@ -321,6 +323,10 @@ if(BUILD_TESTING)
     target_include_directories(kadunce-session-end-hold-test PRIVATE src)
     target_link_libraries(kadunce-session-end-hold-test PRIVATE Qt6::Core)
     add_test(NAME session-end-hold COMMAND kadunce-session-end-hold-test)
+    add_executable(kadunce-workspace-names-test tests/WorkspaceNamesTest.cpp)
+    target_include_directories(kadunce-workspace-names-test PRIVATE src)
+    target_link_libraries(kadunce-workspace-names-test PRIVATE Qt6::Core)
+    add_test(NAME workspace-names COMMAND kadunce-workspace-names-test)
     add_executable(kadunce-workspace-memory-test tests/WorkspaceMemoryTest.cpp)
     target_include_directories(kadunce-workspace-memory-test PRIVATE src)
     target_link_libraries(kadunce-workspace-memory-test PRIVATE Qt6::Core)

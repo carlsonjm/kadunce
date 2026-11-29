@@ -769,8 +769,8 @@ private:
     // shown. Leaving is what dissolves a workspace, so one never entered
     // waits: a script or another tool that makes a desktop and then sends a window to it finds it still there.
     QSet<QString> m_unenteredDesktops;
-    void loadNamedDesktops();
-    void saveNamedDesktops();
+    void loadNamedDesktops(); void saveNamedDesktops(); void watchDesktopNames(); // names given outside Table too (EffectNames.cpp)
+    QHash<QString, QString> m_applicationNamedDesktops; void adoptGivenName(KWin::VirtualDesktop *desktop, bool starting); void nameAfterApplication(KWin::VirtualDesktop *desktop, const QString &name);
     // The tab being renamed, what has been typed into it, and whether a press landed while it was.
     int m_tableRenaming = -1;
     QString m_tableRenameText;
