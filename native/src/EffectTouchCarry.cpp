@@ -5,6 +5,9 @@
 // carried by its title bar does, and settles where the finger lets go.
 #include "EffectInternal.h"
 #include <options.h>
+#include <wayland/seat.h>
+#include <wayland/surface.h>
+#include <wayland_server.h>
 #include <window.h>
 
 namespace Kadunce
@@ -25,6 +28,11 @@ constexpr qint32 PointerContact = -2;
 // A window asked to be carried may open this long before the ask, or after.
 constexpr qint64 AskBeforeMs = 300;
 constexpr qint64 AskAfterMs = 1500;
+// A pulled-out tab is carried as a card this share of its display's width,
+// between these widths, at its window's own proportions.
+constexpr double CardShare = 0.2;
+constexpr double CardNarrowest = 280.0;
+constexpr double CardWidest = 420.0;
 
 QString touchUnderName(const QPointF &point)
 {
@@ -104,6 +112,7 @@ bool Effect::carryOpenedWindow(const QString &token, uint pid, const QString &ap
     // Open to any caller, as a claim is: it carries only a window the named
     // process opens within moments, and only while the left button is down.
     qInfo().noquote() << "Kadunce" << Revision << "carry asked for" << token << "by pid" << pid << appId;
+    (void)endDragOf(pid, "its application asks for a window to be carried instead");
     KWin::EffectWindow *inUse = KWin::effects->activeWindow();
     m_carryAsk = {token, appId, pid, QPointF(grabX, grabY), steadyMs(),
                   inUse && inUse->window() && inUse->window()->pid() == pid ? inUse : nullptr};
@@ -145,11 +154,15 @@ bool Effect::carryActiveWindow(const QString &token, uint pid, const QString &ap
                           << pid << appId << "; none, as" << refused;
         return false;
     }
+    (void)endDragOf(pid, "its application asks for its window to be carried instead");
     // A move KWin already runs for it, begun from its tab row, is the carry.
     const bool moving = window->isUserMove()
         || window->window()->performMousePressCommand(KWin::Options::MouseMove, KWin::effects->cursorPos());
+    // The held button proves a move begun here, so its edges show at once.
+    const bool proven = moving && m_carryRuntime && m_carryRuntime->adoptUnderHeldButton(window->window());
     qInfo().noquote() << "Kadunce" << Revision << (moving ? "carries" : "could not carry") << logNameOf(window)
-                      << "whole for" << token << "grabbed at" << QPointF(grabX, grabY);
+                      << "whole for" << token << "grabbed at" << QPointF(grabX, grabY)
+                      << (proven ? "with its edges" : "without its edges");
     return moving;
 }
 
@@ -175,26 +188,66 @@ bool Effect::carryAskedFor(KWin::EffectWindow *window, const std::function<void(
                       admit ? admit : std::function<void()>([] {}), m_carryAsk.grab);
 }
 
+bool Effect::endDragOf(uint pid, const char *why)
+{
+    // A drag the asking application began with the held button would keep
+    // every later press and motion once a carry takes that button's release.
+    // Only its own drag is ended; another application's is left alone.
+    auto *seat = KWin::waylandServer() ? KWin::waylandServer()->seat() : nullptr;
+    if (!seat || !seat->isDragPointer()) return false;
+    auto *surface = seat->dragSurface();
+    const KWin::Window *origin = surface ? KWin::waylandServer()->findWindow(surface->mainSurface()) : nullptr;
+    if (origin && origin->pid() != pid_t(pid)) {
+        qInfo().noquote() << "Kadunce" << Revision << "leaves a drag of another application alone";
+        return false;
+    }
+    qInfo().noquote() << "Kadunce" << Revision << "ends the drag of pid" << pid << "as" << why;
+    seat->cancelDrag();
+    return true;
+}
+
 bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, qint32 contact,
                         QPointF point, const std::function<void()> &admit, std::optional<QPointF> given)
 {
     KWin::Window *client = window->window();
+    const bool pointer = contact == PointerContact;
+    // No carry under a pointer while a drag still holds the seat: the drag
+    // would take the motion and the release the carry needs.
+    if (pointer && KWin::waylandServer() && KWin::waylandServer()->seat()
+        && KWin::waylandServer()->seat()->isDragPointer()
+        && !endDragOf(client->pid(), "its window is carried instead")) {
+        qInfo().noquote() << "Kadunce" << Revision << "could not carry" << logNameOf(window)
+                          << "under the pointer while another drag holds it; admits it as opened";
+        return false;
+    }
     // A window wider than half its display arrives at half the display's
     // width, at its own proportions, so it does not cover everything.
     QSizeF size = client->frameGeometry().size();
-    if (KWin::LogicalOutput *display = window->screen()) {
+    KWin::LogicalOutput *display = window->screen();
+    if (display) {
         const double half = display->geometry().width() / 2.0;
         if (size.width() > half && size.width() > 0)
             size = QSizeF(half, size.height() * half / size.width());
     }
-    const QPointF grab = given ? *given : QPointF(std::min(size.width() / 4.0, GrabAcrossMax), GrabDown);
+    QPointF grab = given ? *given : QPointF(std::min(size.width() / 4.0, GrabAcrossMax), GrabDown);
+    // Under the pointer it is drawn as a small card, held by its own bar:
+    // its window stands with that card's corner on its own, so the picture
+    // drawn smaller keeps the pointer where it holds it.
+    std::optional<QSizeF> card;
+    if (pointer && display && size.width() > 0) {
+        const double width = std::min(size.width(),
+            std::clamp(display->geometry().width() * CardShare, CardNarrowest, CardWidest));
+        const double scale = width / size.width();
+        card = QSizeF(width, size.height() * scale);
+        grab *= scale;
+    }
     client->moveResize(KWin::RectF(point - grab, size));
     m_touchCarry.window = window;
     m_touchCarry.source = source;
     m_touchCarry.contact = contact;
     m_touchCarry.admit = admit;
-    const QString under = contact == PointerContact ? QStringLiteral("the pointer")
-                                                    : QStringLiteral("contact %1").arg(contact);
+    m_touchCarry.adopted = false;
+    const QString under = pointer ? QStringLiteral("the pointer") : QStringLiteral("contact %1").arg(contact);
     if (!client->performMousePressCommand(KWin::Options::MouseMove, point) && !window->isUserMove()) {
         qInfo().noquote() << "Kadunce" << Revision << "could not carry" << logNameOf(window)
                           << "under" << under << "; admits it as opened";
@@ -202,18 +255,47 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
         m_touchCarry.admit = nullptr;
         return false;
     }
-    // KWin moves it; Kadunce's carry takes it as it takes a title bar's drag.
-    // Under the pointer it is let go when KWin's move ends.
-    if (contact == PointerContact) {
-        connect(window, &KWin::EffectWindow::windowFinishUserMovedResized, this,
-            [this](KWin::EffectWindow *) { touchCarryLifted(PointerContact); }, Qt::SingleShotConnection);
+    // The one contact or button down proves the move Kadunce began, as a
+    // title bar's press proves a drag, so the carry shows its edges and
+    // where it would land. Under the pointer the carry is taken at once and
+    // ends when the carry does; left to KWin, it ends when KWin's move does.
+    bool proven = false;
+    if (pointer) {
+        proven = m_carryRuntime && m_carryRuntime->adoptUnderHeldButton(client) && m_carriedWindow == window;
+        m_touchCarry.adopted = proven;
+        if (proven) {
+            m_carryCardSize = card;
+            m_carryDrawn = carriedPose();
+            KWin::effects->addRepaintFull();
+        } else if (!window->isUserMove()) {
+            // Taking the carry ended KWin's move and did not hold: no carry.
+            qInfo().noquote() << "Kadunce" << Revision << "could not hold" << logNameOf(window)
+                              << "under the pointer; admits it as opened";
+            m_touchCarry.window.clear();
+            m_touchCarry.admit = nullptr;
+            return false;
+        } else {
+            connect(window, &KWin::EffectWindow::windowFinishUserMovedResized, this,
+                [this](KWin::EffectWindow *moved) {
+                    if (m_touchCarry.window == moved && !m_touchCarry.adopted) touchCarryLifted(PointerContact);
+                }, Qt::SingleShotConnection);
+        }
+    } else {
+        proven = m_carryRuntime && m_carryRuntime->observer.identifyOpenedUnderContact(client, contact);
     }
-    const bool proven = contact != PointerContact && m_carryRuntime
-        && m_carryRuntime->observer.identifyOpenedUnderContact(client, contact);
     qInfo().noquote() << "Kadunce" << Revision << "carries" << logNameOf(window) << "under" << under
                       << (proven ? "with its edges" : "without its edges")
-                      << "at" << point << "size" << size;
+                      << "at" << point << "size" << size
+                      << (proven && card ? QStringLiteral("drawn as a card %1x%2").arg(qRound(card->width())).arg(qRound(card->height())) : QString());
     return true;
+}
+
+void Effect::pointerCarryEnded(KWin::EffectWindow *window)
+{
+    if (!window || m_touchCarry.contact != PointerContact || m_touchCarry.window != window
+        || !m_touchCarry.adopted) return;
+    m_touchCarry.adopted = false;
+    touchCarryLifted(PointerContact);
 }
 
 void Effect::admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit)

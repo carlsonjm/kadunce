@@ -474,10 +474,10 @@ private:
     // A window opened under a finger still pulling follows it (EffectTouchCarry.cpp).
     bool carryOpenedUnderFinger(KWin::EffectWindow *window, const std::function<void()> &admit, qint64 openedAt);
     void admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit); bool carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, qint32 contact, QPointF point, const std::function<void()> &admit, std::optional<QPointF> grab = std::nullopt);
-    void touchCarryLifted(qint32 id);
+    void touchCarryLifted(qint32 id); void pointerCarryEnded(KWin::EffectWindow *window); bool endDragOf(uint pid, const char *why);
     void watchTouchCarry();
     bool pairCarriedWithSource(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift); bool settlePulledOut(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift);
-    struct { QPointer<KWin::EffectWindow> window, passed, source; qint32 contact = -1; std::function<void()> admit; } m_touchCarry; struct { QString token, app; uint pid = 0; QPointF grab; qint64 at = 0; QPointer<KWin::EffectWindow> source; } m_carryAsk; bool carryAskedFor(KWin::EffectWindow *window, const std::function<void()> &admit);
+    struct { QPointer<KWin::EffectWindow> window, passed, source; qint32 contact = -1; std::function<void()> admit; bool adopted = false; } m_touchCarry; struct { QString token, app; uint pid = 0; QPointF grab; qint64 at = 0; QPointer<KWin::EffectWindow> source; } m_carryAsk; bool carryAskedFor(KWin::EffectWindow *window, const std::function<void()> &admit);
     void clearBentoMotions();
     // CARD-LIFECYCLE.md §8: a pane that yields to an arrival fades where it
     // stood while the arrival takes its place, rather than vanishing.
@@ -1445,9 +1445,9 @@ private:
     QPointer<KWin::EffectWindow> m_carriedWindow;
     // Counts carries as they begin, so work a drop left waiting knows whether anything has been carried since.
     quint64 m_carriesBegun = 0;
-    QRectF m_carryPickup;
-    // Where the carried window is drawn under the hand, and whether its
-    // release landed; one that did not glides back from there (§10 Cancel).
+    QRectF m_carryPickup; std::optional<QSizeF> m_carryCardSize; // a pulled-out tab is drawn as a small card, its window keeping its size
+    [[nodiscard]] QSizeF carryDrawnSize() const { return m_carryCardSize ? *m_carryCardSize : m_carryPickup.size(); }
+    // Where the carried window is drawn under the hand, and whether its release landed; one that did not glides back from there (§10 Cancel).
     QRectF m_carryDrawn;
     bool m_carryLanded = false;
     // Set while a cancel that finds no carry passes through the carry input:

@@ -521,6 +521,7 @@ void Effect::endNativeCarryPresentation()
         unredirect(m_carriedWindow);
     }
     m_carriedWindow.clear(); m_carryDestination.reset(); m_carryPreview.reset();
+    m_carryCardSize.reset();
     syncNotesPause();
     m_stackLeanTo = false; m_stackLeanFrom = 0.0; m_stackLeanClock.invalidate();
     m_carryWidthEdge = CarryWidthEdge::None; m_carryWidth = 0.0; m_carryWidthClock.invalidate();
@@ -1453,7 +1454,7 @@ QRectF Effect::carriedPose() const
 {
     if (!m_carriedWindow || !m_carryRuntime) return {};
     // Where it is drawn, leaning into a Stack included, so a drop grows from there.
-    return leanedIntoStack(QRectF(m_carryRuntime->handoff.carry().position(), m_carryPickup.size()),
+    return leanedIntoStack(QRectF(m_carryRuntime->handoff.carry().position(), carryDrawnSize()),
                            m_carryStackOnto ? stackLeanNow() : 0.0);
 }
 

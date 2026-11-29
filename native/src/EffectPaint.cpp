@@ -1638,7 +1638,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         if (window == m_carriedWindow && !drawnAt) drawHeldBoxUnder(renderTarget, viewport);
         auto plan = drawnAt
             ? carryPaintPlan(*drawnAt, drawnAt->topLeft(), QRectF(m_paintingOutput->geometry()))
-            : carryPaintPlan(m_carryPickup, m_carryRuntime->handoff.carry().position(),
+            : carryPaintPlan(QRectF(m_carryPickup.topLeft(), carryDrawnSize()), m_carryRuntime->handoff.carry().position(),
                              QRectF(m_paintingOutput->geometry()));
         // A window just opened shows only where the panes have drawn back.
         const bool opening = plan && settle && revealOpening(window, plan->clip, data);
