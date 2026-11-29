@@ -695,6 +695,9 @@ void Effect::toggleOwnedPresentation(bool growToActive)
     if (m_cardStage->launcherGuestActive()) {
         dismissLauncherGuestFromInput();
     }
+    // Meta+S, a swipe or a dock button closes a Spread holding no card as it
+    // closes any other.
+    if (leaveEmptySpreadNow()) return;
     {
         // §2: the live session's panes become cards in Spread, whether or not
         // this stage already owns individual cards beside them.

@@ -664,6 +664,9 @@ public:
     void stopBehindLayoutIfEmpty();
     // Active, showing Spread, and holding no card nor guest: nothing to choose.
     [[nodiscard]] bool emptySpread() const;
+    // Opens Spread on a display holding no card, so the panels and Search that
+    // come with Spread are there with nothing open.
+    void openEmptySpread(const char *why);
     // Leaves such a Spread for the layout its display shows, else stops.
     bool leaveEmptySpread(bool layoutShown);
     // The display's Bento layout ended, so this stage cannot still be

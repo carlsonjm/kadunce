@@ -1101,7 +1101,9 @@ private:
     void holdOverviewOff();
     void followTableGesture(qreal progress, KWin::LogicalOutput *output);
     [[nodiscard]] WorkspacePresentation presentationForInput() const override;
-    void settleChosenCardForInput() override;
+    void settleChosenCardForInput(const QPointF &position) override;
+    // Ends a Spread holding no card on the stage in scope; true when it did.
+    bool leaveEmptySpreadNow();
     [[nodiscard]] WorkspaceInputGeometry geometryForInput() const override;
     [[nodiscard]] bool cardGrabActiveForInput() const override;
     [[nodiscard]] bool nativeWindowInteractionForInput() const override;

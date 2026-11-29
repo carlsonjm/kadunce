@@ -316,9 +316,13 @@ own gestures off the screen; Table's top edge stays its first way in, since a
 hand placed for three fingers scrolled pages by accident. The keys come from a
 text field and from the Keyboard's own tray entry, which asks through Kadunce so
 the request is yours. `INPUT.md` states each gesture. Rejected: the bezel
-bringing the keys, since one finger up from the edge is the most natural way
-into Spread and the dock has no room for a handle; keys that follow the finger,
-which talk to Kadunce every frame; and the recognizer reaching over the dock.
+bringing the keys, since one finger up is the way into Spread; keys following
+the finger, talking to Kadunce every frame; the recognizer reaching over the dock.
+
+### Spread opens with nothing open
+
+An empty Spread stays until closed, so panels shown only with Spread are
+reachable with nothing open (`CARD-LIFECYCLE.md` § Spread). Rejected: ending at once.
 
 ### Kadunce's keys sit on Meta and are never written
 

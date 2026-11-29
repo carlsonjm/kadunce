@@ -47,8 +47,7 @@ void CardStageController::toggle(bool)
     m_restoredMinimizations.clear();
     rebuildLiveCards();
     if (m_workspace.windows().isEmpty()) {
-        qWarning() << "Kadunce" << Revision
-                   << "has no eligible live window on the tablet";
+        openEmptySpread("nothing is open on its display");
         return;
     }
     m_active = true;
@@ -1167,12 +1166,24 @@ bool CardStageController::emptySpread() const
         && !m_launcherGuestActive && !m_cardGrabActive;
 }
 
+void CardStageController::openEmptySpread(const char *why)
+{
+    // §4 Spread: with nothing to show, Spread is still a place to be. The
+    // panels and Search come with it, and it ends as any Spread does.
+    m_active = true;
+    m_presentation = CardPresentation::Spread;
+    m_returnToDesktop = false;
+    m_host->setPagingShortcutsForCardStage(true);
+    syncSelectedElevation();
+    KWin::effects->addRepaintFull();
+    qInfo() << "Kadunce" << Revision << "opened a Spread holding no card:" << why;
+}
+
 bool CardStageController::leaveEmptySpread(bool layoutShown)
 {
     if (!emptySpread()) return false;
-    // §2: a Spread holding no card has nothing to show or choose, so it is no
-    // presentation at all. The display shows its layout again, or the stage
-    // stops, and input reaches the windows under it.
+    // §4 Spread: a Spread holding no card ends as any Spread does, back to
+    // the layout its display shows, or the stage stops.
     stopOpeningSpread();
     clearCardTransition();
     m_returnToDesktop = false;

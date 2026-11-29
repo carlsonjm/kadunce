@@ -222,6 +222,8 @@ QJsonObject Effect::cardStageContext() const
         // Said as the closing begins, so what leaves with Spread is gone by
         // the time the card is whole.
         {QStringLiteral("spreadClosing"), m_cardStage->isActive() && m_cardStage->spreadClosing()},
+        // Spread is open with no card in it: nothing is open on its display.
+        {QStringLiteral("spreadEmpty"), m_cardStage->emptySpread()},
         {QStringLiteral("launcherGuestActive"), m_cardStage->launcherGuestActive()},
         {QStringLiteral("selectedCardId"), workspace.selectedCardId.isEmpty()
             ? QJsonValue(QJsonValue::Null) : QJsonValue(workspace.selectedCardId)},

@@ -90,7 +90,8 @@ must reject unknown major versions instead of guessing at fields.
   still `cardLine` but already on its way to `active`: the chosen or new card
   growing to its Active place, or the row folding back under three fingers
   let go short. It is signalled as the closing begins, so a panel that leaves
-  with Spread can be gone by the time the card is whole.
+  with Spread can be gone by the time the card is whole. `spreadEmpty` is
+  `true` while Spread is open holding no card.
 - `desktopStage`: whether any output currently owns a Bento session.
 - `table`: whether Table is open (`open`). A change is signalled as Table
   opens and as it closes.

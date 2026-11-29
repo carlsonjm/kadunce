@@ -1402,7 +1402,11 @@ void CardStageController::handleWindowClosed(KWin::EffectWindow *window)
     forgetManagedRestore(window);
     const bool removed = m_workspace.removeAt(closedIndex);
     if (m_workspace.windows().isEmpty()) {
+        // Closed from Spread, the last card leaves Spread open and empty; closed
+        // as the Active card, it leaves the bare desktop.
+        const bool stayInSpread = m_presentation == CardPresentation::Spread && !m_launcherGuestActive;
         release();
+        if (stayInSpread) openEmptySpread("its last card closed");
         return;
     }
     if (!removed) {
