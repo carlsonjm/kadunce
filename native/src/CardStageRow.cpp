@@ -1140,6 +1140,16 @@ void CardStageController::advanceMotion()
     KWin::effects->addRepaintFull();
 }
 
+int CardStageController::rowHeadingId() const
+{
+    const SpreadModel &spread = m_workspace.model();
+    if (spread.count() <= 0) return 0;
+    if (m_row.still()) return spread.idAtOffset(0);
+    const RowStops row = rowStops(m_host->tabletOutputForCardStage());
+    const int entry = rowStopIndex(row, m_row.moving() ? m_row.target : nearestRowStop(row, m_row.position));
+    return entry < 0 ? spread.idAtOffset(0) : spread.idAtOffset(entry - m_workspace.selectedIndex());
+}
+
 void CardStageController::commitRowStop()
 {
     auto *output = m_host->tabletOutputForCardStage();

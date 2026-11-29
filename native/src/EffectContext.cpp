@@ -239,7 +239,7 @@ QJsonValue Effect::spreadEntryContext() const
         return QJsonValue(QJsonValue::Null);
     const SpreadModel &model = m_cardStage->model();
     const auto &cards = m_cardStage->liveCards();
-    const int id = model.count() > 0 ? model.idAtOffset(0) : 0;
+    const int id = model.count() > 0 ? m_cardStage->rowHeadingId() : 0;
     KWin::EffectWindow *window = id >= 1 && id <= cards.size() ? cards.at(id - 1).data() : nullptr;
     if (!window || window->isDeleted()) return QJsonValue(QJsonValue::Null);
     const int size = std::max(1, model.stackSizeForId(id));
@@ -265,7 +265,7 @@ QString Effect::contextLineSignature() const
         }
         const SpreadModel &model = m_cardStage->model();
         const auto &cards = m_cardStage->liveCards();
-        const int id = model.count() > 0 ? model.idAtOffset(0) : 0;
+        const int id = model.count() > 0 ? m_cardStage->rowHeadingId() : 0;
         KWin::EffectWindow *window = id >= 1 && id <= cards.size() ? cards.at(id - 1).data() : nullptr;
         if (window && !window->isDeleted()) {
             signature += QStringLiteral("%1 %2 %3 %4 %5").arg(id)

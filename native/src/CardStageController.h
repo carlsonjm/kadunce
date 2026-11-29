@@ -220,6 +220,10 @@ public:
     [[nodiscard]] bool canOwnCards(const KWin::LogicalOutput *output) const;
     [[nodiscard]] bool ownsDisplay(const KWin::LogicalOutput *output) const;
     [[nodiscard]] const SpreadModel &model() const;
+    // The card Spread's row is on its way to, which the context line names:
+    // the one a flick chose as it was let go, or the one nearest the finger,
+    // else the card in the middle.
+    [[nodiscard]] int rowHeadingId() const;
     [[nodiscard]] CardWorkspaceSnapshot workspaceSnapshot() const;
     [[nodiscard]] const QList<QPointer<KWin::EffectWindow>> &liveCards() const;
     [[nodiscard]] KWin::EffectWindow *selectedWindow() const;
