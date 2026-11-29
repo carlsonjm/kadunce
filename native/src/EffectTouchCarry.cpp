@@ -33,6 +33,11 @@ constexpr qint64 AskAfterMs = 1500;
 constexpr double CardShare = 0.2;
 constexpr double CardNarrowest = 280.0;
 constexpr double CardWidest = 420.0;
+// The card grows out of the tab it was: from about a tab's size, its bar
+// first, to the whole card in this long.
+constexpr double PopFromShare = 0.5;
+constexpr double PopFromHeight = 26.0;
+constexpr int PopMs = 180;
 
 QString touchUnderName(const QPointF &point)
 {
@@ -266,6 +271,8 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
         m_touchCarry.adopted = proven;
         if (proven) {
             m_carryCardSize = card;
+            m_carryCardGrab = grab;
+            m_carryCardPop.start();
             m_carryDrawn = carriedPose();
             KWin::effects->addRepaintFull();
         } else if (!window->isUserMove()) {
@@ -289,6 +296,27 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
                       << "at" << point << "size" << size
                       << (proven && card ? QStringLiteral("drawn as a card %1x%2").arg(qRound(card->width())).arg(qRound(card->height())) : QString());
     return true;
+}
+
+bool Effect::carryCardPopping() const
+{
+    return m_carryCardSize && m_carryCardPop.isValid() && m_carryCardPop.elapsed() < motion(PopMs);
+}
+
+QRectF Effect::carryDrawnRect() const
+{
+    if (!m_carryRuntime) return {};
+    const QPointF at = m_carryRuntime->handoff.carry().position();
+    if (!m_carryCardSize) return QRectF(at, m_carryPickup.size());
+    const QSizeF card = *m_carryCardSize;
+    if (!carryCardPopping() || card.isEmpty()) return QRectF(at, card);
+    // Wide and short at first, it shows the top of its window, its bar; the
+    // page comes down beneath as it grows. The pointer keeps its place across.
+    const double t = std::clamp(double(m_carryCardPop.elapsed()) / std::max(1, motion(PopMs)), 0.0, 1.0);
+    const double eased = 1.0 - std::pow(1.0 - t, 3.0);
+    const double width = card.width() * (PopFromShare + (1.0 - PopFromShare) * eased);
+    const double height = std::min(card.height(), PopFromHeight) + (card.height() - std::min(card.height(), PopFromHeight)) * eased;
+    return QRectF(at + QPointF(m_carryCardGrab.x() * (1.0 - width / card.width()), 0.0), QSizeF(width, height));
 }
 
 void Effect::pointerCarryEnded(KWin::EffectWindow *window)

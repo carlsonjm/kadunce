@@ -1445,8 +1445,8 @@ private:
     QPointer<KWin::EffectWindow> m_carriedWindow;
     // Counts carries as they begin, so work a drop left waiting knows whether anything has been carried since.
     quint64 m_carriesBegun = 0;
-    QRectF m_carryPickup; std::optional<QSizeF> m_carryCardSize; // a pulled-out tab is drawn as a small card, its window keeping its size
-    [[nodiscard]] QSizeF carryDrawnSize() const { return m_carryCardSize ? *m_carryCardSize : m_carryPickup.size(); }
+    QRectF m_carryPickup; std::optional<QSizeF> m_carryCardSize; QPointF m_carryCardGrab; QElapsedTimer m_carryCardPop; // a pulled-out tab is drawn as a small card, its window keeping its size
+    [[nodiscard]] QRectF carryDrawnRect() const; [[nodiscard]] bool carryCardPopping() const; // EffectTouchCarry.cpp
     // Where the carried window is drawn under the hand, and whether its release landed; one that did not glides back from there (§10 Cancel).
     QRectF m_carryDrawn;
     bool m_carryLanded = false;

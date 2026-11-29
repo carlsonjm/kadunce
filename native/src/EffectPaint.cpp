@@ -1638,8 +1638,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         if (window == m_carriedWindow && !drawnAt) drawHeldBoxUnder(renderTarget, viewport);
         auto plan = drawnAt
             ? carryPaintPlan(*drawnAt, drawnAt->topLeft(), QRectF(m_paintingOutput->geometry()))
-            : carryPaintPlan(QRectF(m_carryPickup.topLeft(), carryDrawnSize()), m_carryRuntime->handoff.carry().position(),
-                             QRectF(m_paintingOutput->geometry()));
+            : carryPaintPlan(carryDrawnRect(), carryDrawnRect().topLeft(), QRectF(m_paintingOutput->geometry()));
         // A window just opened shows only where the panes have drawn back.
         const bool opening = plan && settle && revealOpening(window, plan->clip, data);
         if (!plan || plan->clip.isEmpty()) return paintResult(true);
@@ -1689,6 +1688,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
                     leaned, 0.0, float(data.opacity()), 0.0f, SurfaceTone::current().cardBacking(), 1.0F);
         } else {
             setPositionTransformations(data, logicalRegion, window, target, Qt::KeepAspectRatioByExpanding);
+            if (window == m_carriedWindow && !drawnAt && carryCardPopping()) { data.translate(0.0, target.y() - logicalRegion.y()); logicalRegion.moveTop(target.y()); } // growing out of its tab, a pulled-out card shows its bar first
         }
         // What each frame of a layout motion drew, against what the client had committed, reported with its end.
         const bool traced = fitted && layoutMotion && layoutMotion->trace.size() < 32
@@ -1729,7 +1729,8 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         m_drawingKeptMotion = keptShown ? window : nullptr;
         KWin::WindowPaintData live = data;
         // The opened window is drawn past the later effects, whose opening animation would grow it from its middle.
-        bool drawn = painted([&] { return opening
+        const bool popped = window == m_carriedWindow && !drawnAt && m_carryCardSize; if (popped && carryCardPopping()) KWin::effects->addRepaintFull(); // drawn past the later effects too: it grows out of its tab, never fading in
+        bool drawn = painted([&] { return opening || popped
             ? KWin::effects->drawWindow(renderTarget, viewport, window, mask | PAINT_WINDOW_TRANSFORMED, clip, data)
             : KWin::effects->paintWindow(renderTarget, viewport, window, mask | PAINT_WINDOW_TRANSFORMED, clip, data); });
         m_drawingKeptMotion = nullptr;
