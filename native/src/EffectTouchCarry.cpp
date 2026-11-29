@@ -146,12 +146,8 @@ bool Effect::carryActiveWindow(const QString &token, uint pid, const QString &ap
         return false;
     }
     // A move KWin already runs for it, begun from its tab row, is the carry.
-    const bool already = window->isUserMove();
-    const bool moving = already
+    const bool moving = window->isUserMove()
         || window->window()->performMousePressCommand(KWin::Options::MouseMove, KWin::effects->cursorPos());
-    // A move Kadunce began under the held button is proven by it, as a title
-    // bar's press proves one, so it carries with its edges and the map.
-    if (moving && !already && m_carryRuntime) (void)m_carryRuntime->observer.identifyMovedUnderPointer(window->window());
     qInfo().noquote() << "Kadunce" << Revision << (moving ? "carries" : "could not carry") << logNameOf(window)
                       << "whole for" << token << "grabbed at" << QPointF(grabX, grabY);
     return moving;
@@ -207,33 +203,17 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
         return false;
     }
     // KWin moves it; Kadunce's carry takes it as it takes a title bar's drag.
-    // Under the pointer it is let go when KWin's move ends, or, once Cards
-    // took that move over as its carry, when the carry ends.
+    // Under the pointer it is let go when KWin's move ends.
     if (contact == PointerContact) {
-        auto finish = std::make_shared<QMetaObject::Connection>();
-        *finish = connect(window, &KWin::EffectWindow::windowFinishUserMovedResized, this,
-            [this, finish](KWin::EffectWindow *moved) {
-                disconnect(*finish);
-                if (m_carryRuntime && moved->window() && m_carryRuntime->handoff.ownsNativeFinish(moved->window()))
-                    return;
-                touchCarryLifted(PointerContact);
-            });
+        connect(window, &KWin::EffectWindow::windowFinishUserMovedResized, this,
+            [this](KWin::EffectWindow *) { touchCarryLifted(PointerContact); }, Qt::SingleShotConnection);
     }
-    // The one contact or button down proves the move, as a title bar's press
-    // does, so the carry shows its edges and the placement map.
-    const bool proven = m_carryRuntime
-        && (contact == PointerContact ? m_carryRuntime->observer.identifyMovedUnderPointer(client)
-                                      : m_carryRuntime->observer.identifyOpenedUnderContact(client, contact));
+    const bool proven = contact != PointerContact && m_carryRuntime
+        && m_carryRuntime->observer.identifyOpenedUnderContact(client, contact);
     qInfo().noquote() << "Kadunce" << Revision << "carries" << logNameOf(window) << "under" << under
                       << (proven ? "with its edges" : "without its edges")
                       << "at" << point << "size" << size;
     return true;
-}
-
-void Effect::pointerCarryEnded(KWin::EffectWindow *window)
-{
-    if (window && m_touchCarry.contact == PointerContact && m_touchCarry.window == window)
-        touchCarryLifted(PointerContact);
 }
 
 void Effect::admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit)

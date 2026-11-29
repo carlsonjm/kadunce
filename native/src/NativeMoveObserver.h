@@ -63,24 +63,12 @@ public:
     bool identifyOpenedUnderContact(KWin::Window *window, qint32 contactId)
     {
         const auto ticket = m_contacts.soleCandidate();
-        if (!ticket || ticket->owner().kind != CarryDevice::Touch || ticket->owner().contact != contactId) return false;
-        return identifyStarted(window, *ticket);
-    }
-    // The same for a move Kadunce started under the one button held down, as
-    // for a tab its application tore off and asked Cards to carry.
-    bool identifyMovedUnderPointer(KWin::Window *window)
-    {
-        const auto ticket = m_contacts.soleCandidate();
-        if (!ticket || ticket->owner().kind != CarryDevice::Pointer) return false;
-        return identifyStarted(window, *ticket);
-    }
-    bool identifyStarted(KWin::Window *window, const Candidate &ticket)
-    {
-        if (!window || !window->isInteractiveMove() || KWin::workspace()->moveResizeWindow() != window
+        if (!ticket || ticket->owner().kind != CarryDevice::Touch || ticket->owner().contact != contactId
+            || !window || !window->isInteractiveMove() || KWin::workspace()->moveResizeWindow() != window
             || !identified) return false;
-        const auto contact = m_contacts.resolve(ticket);
+        const auto contact = m_contacts.resolve(*ticket);
         if (!contact) return false;
-        identified(window, ticket, contact->position, Proof::OpenedUnderContact);
+        identified(window, *ticket, contact->position, Proof::OpenedUnderContact);
         return true;
     }
     void clearContacts()
