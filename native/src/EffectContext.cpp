@@ -876,6 +876,16 @@ bool Effect::placeWindow(KWin::EffectWindow *window, const PlacementAim &aim, QP
                 || m_cardStage->liveCardIndex(window) < 0) return false;
             (void)m_cardStage->promoteToActive(window);
             observeCardOwnership();
+        } else if (!card) {
+            // One already here that no stage took as it opened, as a layout's
+            // window sent across before it was shown, is taken as a card now;
+            // left as it is, it would stand unseen behind the Active card.
+            if (m_carriedWindow || m_nativeCarry || m_desktopStage->managesWindow(window)) return false;
+            if (!m_cardStage->handleWindowAdded(window) && !(!m_cardStage->isActive() && startTabletInCards(window)))
+                return false;
+            if (m_cardStage->liveCardIndex(window) < 0) return false;
+            (void)m_cardStage->promoteToActive(window);
+            observeCardOwnership();
         }
         if (!activateApplicationWindow(windowIdentity(window))) return false;
         if (aim.kind == PlacementAimKind::Card) return true;

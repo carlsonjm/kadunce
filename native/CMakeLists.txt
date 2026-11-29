@@ -53,6 +53,7 @@ kcoreaddons_add_plugin(kwin4_effect_kadunce
         src/CardStageController.h
         src/CardStageInternal.h
         src/StageFocus.h
+        src/BringHere.h
         src/CardStagePoses.cpp
         src/CardStageKeyboard.cpp
         src/CardStageCarry.cpp

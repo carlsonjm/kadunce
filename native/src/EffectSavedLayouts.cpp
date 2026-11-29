@@ -337,7 +337,9 @@ void Effect::settleLayout()
                 const QRectF area(output->geometry());
                 const QPointF point = area.center();
                 const PlacementAim aim = placementAim({{output->name(), area, ownsCards}}, point);
-                if (aim.kind != PlacementAimKind::None) (void)placeWindow(window, aim, point);
+                if (aim.kind != PlacementAimKind::None && !placeWindow(window, aim, point))
+                    qInfo() << "Kadunce" << Revision << "layout could not place" << logNameOf(window) << "on"
+                            << output->name() << "from" << (window->screen() ? window->screen()->name() : QString());
             } else if (window->window() && window->screen() != output) {
                 window->window()->sendToOutput(output);
             }
