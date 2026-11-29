@@ -22,6 +22,9 @@ constexpr double GrabAcrossMax = 200.0;
 constexpr double GrabDown = 20.0;
 // The contact a carry under the pointer stands for, which no finger has.
 constexpr qint32 PointerContact = -2;
+// A window asked to be carried may open this long before the ask, or after.
+constexpr qint64 AskBeforeMs = 300;
+constexpr qint64 AskAfterMs = 1500;
 
 QString touchUnderName(const QPointF &point)
 {
@@ -51,6 +54,8 @@ bool Effect::carryOpenedUnderFinger(KWin::EffectWindow *window, const std::funct
         || window->isModal() || window->transientFor()) return false;
     // Settings may have a pulled-out tab open as any new window does.
     if (cardTuning().pulledOutTab == CardTuning::PulledOut::None) return false;
+    // A tab its application tore off and asked Cards to carry.
+    if (carryAskedFor(window, admit)) return true;
     const QString application = applicationIdentity(window);
     // A window its application opens while the left button holds that
     // application's window in use, as a tab dragged out of its strip by the
@@ -94,8 +99,54 @@ bool Effect::carryOpenedUnderFinger(KWin::EffectWindow *window, const std::funct
     return carryUnder(window, contact.window ? contact.window->effectWindow() : nullptr, contact.id, point, admit);
 }
 
+bool Effect::carryOpenedWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY)
+{
+    // Open to any caller, as a claim is: it carries only a window the named
+    // process opens within moments, and only while the left button is down.
+    qInfo().noquote() << "Kadunce" << Revision << "carry asked for" << token << "by pid" << pid << appId;
+    KWin::EffectWindow *inUse = KWin::effects->activeWindow();
+    m_carryAsk = {token, appId, pid, QPointF(grabX, grabY), steadyMs(),
+                  inUse && inUse->window() && inUse->window()->pid() == pid ? inUse : nullptr};
+    // The window may have opened a moment before the ask came.
+    for (const Opening &opening : std::as_const(m_opening)) {
+        KWin::EffectWindow *window = opening.window;
+        if (!window || window->isDeleted() || opening.since.elapsed() > AskBeforeMs || !window->window()
+            || window->window()->pid() != pid) continue;
+        if (carryAskedFor(window, nullptr)) return true;
+    }
+    const QString asked = token;
+    QTimer::singleShot(AskAfterMs, this, [this, asked] {
+        if (m_carryAsk.token != asked) return;
+        qInfo().noquote() << "Kadunce" << Revision << "no window came for" << asked;
+        m_carryAsk = {};
+    });
+    return true;
+}
+
+bool Effect::carryAskedFor(KWin::EffectWindow *window, const std::function<void()> &admit)
+{
+    if (m_carryAsk.token.isEmpty() || !window || !window->window() || window->window()->pid() != m_carryAsk.pid
+        || steadyMs() - m_carryAsk.at > AskAfterMs) return false;
+    const QString token = std::exchange(m_carryAsk.token, QString());
+    if (cardTuning().pulledOutTab == CardTuning::PulledOut::None) {
+        qInfo().noquote() << "Kadunce" << Revision << "opens" << logNameOf(window) << "for" << token
+                          << "as any window; Settings carries no pulled-out tab";
+        return false;
+    }
+    if (!KWin::input() || !(KWin::input()->qtButtonStates() & Qt::LeftButton)) {
+        qInfo().noquote() << "Kadunce" << Revision << "opens" << logNameOf(window) << "for" << token
+                          << "as any window; the button was already up";
+        return false;
+    }
+    qInfo().noquote() << "Kadunce" << Revision << "carries" << logNameOf(window) << "for" << token;
+    // One already taken in, as a card or a pane, is carried as its title bar
+    // would be; one still opening is admitted where it is let go.
+    return carryUnder(window, m_carryAsk.source, PointerContact, KWin::effects->cursorPos(),
+                      admit ? admit : std::function<void()>([] {}), m_carryAsk.grab);
+}
+
 bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, qint32 contact,
-                        QPointF point, const std::function<void()> &admit)
+                        QPointF point, const std::function<void()> &admit, std::optional<QPointF> given)
 {
     KWin::Window *client = window->window();
     // A window wider than half its display arrives at half the display's
@@ -106,7 +157,7 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
         if (size.width() > half && size.width() > 0)
             size = QSizeF(half, size.height() * half / size.width());
     }
-    const QPointF grab(std::min(size.width() / 4.0, GrabAcrossMax), GrabDown);
+    const QPointF grab = given ? *given : QPointF(std::min(size.width() / 4.0, GrabAcrossMax), GrabDown);
     client->moveResize(KWin::RectF(point - grab, size));
     m_touchCarry.window = window;
     m_touchCarry.source = source;

@@ -210,7 +210,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString workspaceContext() const;
     Q_SCRIPTABLE QString nativeCarryState() const;
     Q_SCRIPTABLE QStringList nativeMoveTrace() const { return m_nativeMoveTrace; }
-    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId);
+    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId); Q_SCRIPTABLE bool carryOpenedWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); // a tab torn off by the mouse (EffectTouchCarry.cpp)
     // TETTEGOUCHE-CONTEXT.md § Stack requests: a Stack's card comes to its
     // front in place, as Meta+Tab steps it there, the ring's order kept; and
     // the card in front leaves its Stack, as Meta+Shift+Down takes it out.
@@ -473,11 +473,11 @@ private:
     bool nothingHoldsTheMove() const;
     // A window opened under a finger still pulling follows it (EffectTouchCarry.cpp).
     bool carryOpenedUnderFinger(KWin::EffectWindow *window, const std::function<void()> &admit, qint64 openedAt);
-    void admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit); bool carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, qint32 contact, QPointF point, const std::function<void()> &admit);
+    void admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit); bool carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, qint32 contact, QPointF point, const std::function<void()> &admit, std::optional<QPointF> grab = std::nullopt);
     void touchCarryLifted(qint32 id);
     void watchTouchCarry();
     bool pairCarriedWithSource(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift); bool settlePulledOut(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift);
-    struct { QPointer<KWin::EffectWindow> window, passed, source; qint32 contact = -1; std::function<void()> admit; } m_touchCarry;
+    struct { QPointer<KWin::EffectWindow> window, passed, source; qint32 contact = -1; std::function<void()> admit; } m_touchCarry; struct { QString token, app; uint pid = 0; QPointF grab; qint64 at = 0; QPointer<KWin::EffectWindow> source; } m_carryAsk; bool carryAskedFor(KWin::EffectWindow *window, const std::function<void()> &admit);
     void clearBentoMotions();
     // CARD-LIFECYCLE.md §8: a pane that yields to an arrival fades where it
     // stood while the arrival takes its place, rather than vanishing.
