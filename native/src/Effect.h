@@ -193,7 +193,7 @@ private Q_SLOTS:
     // Search floating, as Tettegouche says it is shown or hidden.
     void floatingLauncherShown(bool shown);
     [[nodiscard]] KWin::LogicalOutput *externalDesktopOutput() const;
-    bool pairActiveCardIntoBento(KWin::LogicalOutput *output); [[nodiscard]] bool wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const; [[nodiscard]] std::optional<double> lastShareOf(KWin::EffectWindow *window, KWin::LogicalOutput *output) const; QHash<QString, QPair<QString, double>> m_pairSplits; [[nodiscard]] static QString pairKey(const QString &a, const QString &b); // the last split of each pair the key ended: its left app and share
+    bool pairActiveCardIntoBento(KWin::LogicalOutput *output); [[nodiscard]] bool wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const; [[nodiscard]] std::optional<double> lastShareOf(KWin::EffectWindow *window, KWin::LogicalOutput *output) const;
     bool pairActiveCardIntoBento(KWin::LogicalOutput *output, BentoSidePlacement side, bool walkLeft);
 
 public Q_SLOTS:
@@ -1013,7 +1013,7 @@ private:
     void teachNaturalWidth(const KWin::EffectWindow *window, const KWin::LogicalOutput *output,
                            double share);
     mutable QHash<QString, AppKind> m_appKinds;
-    mutable QHash<QString, double> m_naturalWidths;
+    mutable QHash<QString, double> m_naturalWidths; QHash<QString, QPair<QString, double>> m_pairSplits; [[nodiscard]] static QString pairKey(const QString &a, const QString &b); // the last split of each pair Meta+B ended
     mutable bool m_naturalWidthsRead = false;
     // CARD-LIFECYCLE.md §2, A card that sizes itself (SizesItself.h).
     [[nodiscard]] bool sizesItselfForCardStage(const KWin::EffectWindow *window) const override;
