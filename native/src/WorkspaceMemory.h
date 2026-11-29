@@ -13,6 +13,7 @@
 #include <QString>
 #include <QStringList>
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 // Workspace memory: where every application window stood, kept across a
@@ -56,6 +57,8 @@ struct RememberedWindow {
     int order = 0;
     // third, half, twoThirds or full, of its display's width.
     QString size;
+    // Its exact share of its display's width, 0 where not known.
+    double share = 0.0;
     // The card or window in use.
     bool active = false;
     bool minimized = false;
@@ -121,6 +124,7 @@ inline QJsonObject toJson(const RememberedWindow &window)
     };
     if (!window.side.isEmpty()) object.insert(QStringLiteral("side"), window.side);
     if (window.order > 0) object.insert(QStringLiteral("order"), window.order);
+    if (window.share > 0.0) object.insert(QStringLiteral("share"), std::round(window.share * 1000.0) / 1000.0);
     if (window.active) object.insert(QStringLiteral("active"), true);
     if (window.minimized) object.insert(QStringLiteral("minimized"), true);
     return object;
@@ -136,6 +140,7 @@ inline RememberedWindow windowFromJson(const QJsonObject &object)
     window.side = object.value(QStringLiteral("side")).toString();
     window.order = object.value(QStringLiteral("order")).toInt();
     window.size = object.value(QStringLiteral("size")).toString();
+    window.share = std::clamp(object.value(QStringLiteral("share")).toDouble(), 0.0, 1.0);
     window.active = object.value(QStringLiteral("active")).toBool();
     window.minimized = object.value(QStringLiteral("minimized")).toBool();
     return window;
