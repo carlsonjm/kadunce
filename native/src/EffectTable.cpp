@@ -1258,6 +1258,9 @@ void Effect::moveTableCard(int workspace, int card, KWin::VirtualDesktop *destin
     if (moved.stacked > 0) m_pendingDecks[destination->id()].append(moved.windows);
     for (const auto &window : moved.windows)
         if (window && !window->isDeleted()) KWin::effects->windowToDesktops(window, {destination});
+    // Shown there by that workspace's rule, as a card sent by the keys is: a layout takes it in.
+    if (KWin::EffectWindow *face = moved.windows.value(0); face && destination != KWin::effects->currentDesktop())
+        (m_sentAhead[destination->id()].removeAll(face), m_sentAhead[destination->id()].append(face));
     landTableCard(destination, moved.windows.value(0));
 }
 

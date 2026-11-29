@@ -1138,7 +1138,7 @@ bool CardStageController::admitArrivalAsCard(KWin::EffectWindow *window, std::op
     if (m_presentation == CardPresentation::Bento) KWin::workspace()->lowerWindow(window->window());
     KWin::effects->addRepaintFull();
     qInfo() << "Kadunce" << Revision << "took" << logNameOf(window)
-            << "as a card after its display went away;"
+            << "as a card arriving on its display;"
             << m_workspace.windows().size() << "individual cards";
     return true;
 }
