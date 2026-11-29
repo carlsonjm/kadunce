@@ -301,8 +301,13 @@ void Effect::settleLayout()
             // windows, and then as a placement request's window to the
             // middle of the display, which makes it a card there.
             m_layoutSent.insert(slot.windowId);
-            if (!window->isOnDesktop(desktop) || window->isOnAllDesktops())
+            if (!window->isOnDesktop(desktop) || window->isOnAllDesktops()) {
+                const qsizetype before = window->desktops().size();
                 KWin::effects->windowToDesktops(window, {desktop});
+                // Traced: a window already open was left on two workspaces.
+                qInfo() << "Kadunce" << Revision << "layout moved" << logNameOf(window) << "to its workspace:"
+                        << before << "workspaces before," << window->desktops().size() << "after";
+            }
             if (window->isMinimized() && window->window()) window->window()->setMinimized(false);
             // Held as a pane or a card on another display, as a window that
             // opens where its app last was is taken there before it can move,

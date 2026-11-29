@@ -1542,6 +1542,7 @@ void Effect::applyTableAction(const TableAction &action)
         }
         // Table's own workspace dissolves as any left one does, and its
         // application's name is not one the person gave.
+        nameAfterApplication(created, application);
         if (m_namedDesktops.removeAll(created->id()) > 0) saveNamedDesktops();
         m_unenteredDesktops.remove(created->id());
         moveTableCard(action.workspace, action.card, created, action.member);

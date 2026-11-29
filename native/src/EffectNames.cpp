@@ -52,7 +52,11 @@ void Effect::watchDesktopNames()
         watch(desktop);
         adoptGivenName(desktop, true);
     }
-    connect(manager, &KWin::VirtualDesktopManager::desktopAdded, this, watch);
+    // One made already named, as in KDE's settings, is taken in as it comes.
+    connect(manager, &KWin::VirtualDesktopManager::desktopAdded, this, [this, watch](KWin::VirtualDesktop *desktop) {
+        watch(desktop);
+        adoptGivenName(desktop, false);
+    });
 }
 
 void Effect::adoptGivenName(KWin::VirtualDesktop *desktop, bool starting)
