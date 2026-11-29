@@ -210,7 +210,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString workspaceContext() const;
     Q_SCRIPTABLE QString nativeCarryState() const;
     Q_SCRIPTABLE QStringList nativeMoveTrace() const { return m_nativeMoveTrace; }
-    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId); Q_SCRIPTABLE bool carryOpenedWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); // a tab torn off by the mouse (EffectTouchCarry.cpp)
+    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId); Q_SCRIPTABLE bool carryOpenedWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); Q_SCRIPTABLE bool carryActiveWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); // a tab torn off by the mouse (EffectTouchCarry.cpp)
     // TETTEGOUCHE-CONTEXT.md § Stack requests: a Stack's card comes to its
     // front in place, as Meta+Tab steps it there, the ring's order kept; and
     // the card in front leaves its Stack, as Meta+Shift+Down takes it out.

@@ -123,6 +123,36 @@ bool Effect::carryOpenedWindow(const QString &token, uint pid, const QString &ap
     return true;
 }
 
+bool Effect::carryActiveWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY)
+{
+    // A window with one tab is dragged by it whole: carried as its title bar
+    // would be, with the placement map. Open to any caller, as the claim is:
+    // only that process's window, and only while the left button is down.
+    KWin::EffectWindow *window = KWin::effects->activeWindow();
+    if (!window || !window->window() || window->window()->pid() != pid) {
+        window = nullptr;
+        const QPointF at = KWin::effects->cursorPos();
+        const auto stacking = KWin::effects->stackingOrder();
+        for (auto it = stacking.crbegin(); it != stacking.crend(); ++it)
+            if ((*it)->window() && (*it)->window()->pid() == pid && (*it)->isOnCurrentDesktop()
+                && !(*it)->isMinimized() && (*it)->frameGeometry().contains(at)) { window = *it; break; }
+    }
+    const char *refused = !window ? "no window of that process is under the pointer"
+        : !KWin::input() || !(KWin::input()->qtButtonStates() & Qt::LeftButton) ? "the button was already up"
+        : nullptr;
+    if (refused) {
+        qInfo().noquote() << "Kadunce" << Revision << "carry of the active window asked for" << token << "by pid"
+                          << pid << appId << "; none, as" << refused;
+        return false;
+    }
+    // A move KWin already runs for it, begun from its tab row, is the carry.
+    const bool moving = window->isUserMove()
+        || window->window()->performMousePressCommand(KWin::Options::MouseMove, KWin::effects->cursorPos());
+    qInfo().noquote() << "Kadunce" << Revision << (moving ? "carries" : "could not carry") << logNameOf(window)
+                      << "whole for" << token << "grabbed at" << QPointF(grabX, grabY);
+    return moving;
+}
+
 bool Effect::carryAskedFor(KWin::EffectWindow *window, const std::function<void()> &admit)
 {
     if (m_carryAsk.token.isEmpty() || !window || !window->window() || window->window()->pid() != m_carryAsk.pid
