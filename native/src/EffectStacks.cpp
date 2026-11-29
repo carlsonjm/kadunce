@@ -376,7 +376,7 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
         = m_cardStage->partnerForSideSnap(active, false, nullptr, connectedOutputForDesktopStage(output));
     // The window with more to show takes the larger, left pane, whichever of
     // the two is in use: the one wider when they last stood together, else
-    // the one that needs more room.
+    // the kind of app that stands wider, else the one that needs more room.
     if (partner && partner != active && wantsTheLargerPane(partner, active)) {
         qInfo() << "Kadunce" << Revision << "gives" << logNameOf(partner) << "the larger pane over"
                 << logNameOf(active) << "as it has more to show";
@@ -398,6 +398,13 @@ bool Effect::wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *
     const auto *theirs = rememberedAtSignOut(than);
     if (mine && theirs && rank(mine->size) > 0 && rank(theirs->size) > 0 && rank(mine->size) != rank(theirs->size))
         return rank(mine->size) > rank(theirs->size);
+    // Else the one whose kind of app stands wider on this display, as a chat
+    // or a browser does beside a terminal.
+    if (KWin::LogicalOutput *output = window->screen()) {
+        const auto wants = naturalNeedForDesktopStage(window, output);
+        const auto other = naturalNeedForDesktopStage(than, output);
+        if (wants && other && std::abs(wants->width - other->width) > .05) return wants->width > other->width;
+    }
     // Else the one whose app asks for more width at the least.
     const double least = window->window()->minSize().width();
     const double other = than->window()->minSize().width();

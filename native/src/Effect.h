@@ -840,7 +840,7 @@ private:
     qint64 m_sessionStartedMs = 0;
     [[nodiscard]] const Memory::RememberedWindow *rememberedAtSignOut(const KWin::EffectWindow *window) const;
     bool holdForSignIn(KWin::EffectWindow *window, const std::function<void()> &admit);
-    void settleSignIn(); [[nodiscard]] bool signInStillExpected() const; void restoreSignInPair(const QList<SignInHeld> &held); // two panes left side by side come back so
+    void settleSignIn(); [[nodiscard]] bool signInStillExpected() const; void restoreSignInPair(const QList<SignInHeld> &held); void placeSignInPane(QList<Memory::ReadyPlacement> pair, int index);
     void completeBringBackForWindow(KWin::EffectWindow *window);
     void placeBroughtBack(QList<Memory::ReadyPlacement> ready);
     void finishBringBackIfDone();

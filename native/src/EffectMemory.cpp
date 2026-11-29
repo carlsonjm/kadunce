@@ -337,37 +337,59 @@ void Effect::settleSignIn()
 void Effect::restoreSignInPair(const QList<SignInHeld> &held)
 {
     // Two windows that stood side by side as panes on one display at sign-out
-    // stand so again, the wider one in the larger pane on the side it had,
-    // rather than coming back as cards one behind the other.
-    QList<QPointer<KWin::EffectWindow>> panes;
+    // stand so again, each on the side and at the share it had, as bringing
+    // a session back places them, rather than as cards one behind the other.
+    QList<Memory::ReadyPlacement> pair;
     for (const auto &entry : held) {
         const auto *remembered = rememberedAtSignOut(entry.window);
-        if (remembered && remembered->role == Memory::Role::Pane) panes.append(entry.window);
+        if (!remembered || remembered->role != Memory::Role::Pane) continue;
+        Memory::ReadyPlacement ready;
+        ready.step = {remembered->appId, remembered->output, remembered->desktopId, Memory::Role::Pane,
+                      remembered->side, remembered->order, remembered->active, QString()};
+        ready.windowId = windowIdentity(entry.window);
+        pair.append(ready);
     }
-    if (panes.size() != 2) {
-        if (!panes.isEmpty())
-            qInfo() << "Kadunce" << Revision << "the session reopened" << panes.size()
-                    << "windows that stood as panes; only a pair is put back as it stood";
+    if (pair.size() != 2 || pair.at(0).step.output != pair.at(1).step.output) {
+        if (!pair.isEmpty())
+            qInfo() << "Kadunce" << Revision << "the session reopened" << pair.size()
+                    << "windows that stood as panes; only a pair on one display is put back as it stood";
         return;
     }
-    QTimer::singleShot(0, this, [this, panes] {
-        if (!panes.at(0) || !panes.at(1) || panes.at(0)->isDeleted() || panes.at(1)->isDeleted()) return;
-        const bool firstLarger = wantsTheLargerPane(panes.at(0), panes.at(1));
-        KWin::EffectWindow *large = firstLarger ? panes.at(0) : panes.at(1);
-        KWin::EffectWindow *small = firstLarger ? panes.at(1) : panes.at(0);
-        const auto *remembered = rememberedAtSignOut(large);
-        KWin::LogicalOutput *output = remembered ? screenNamed(remembered->output) : nullptr;
-        bool paired = false;
-        if (output && large->screen() == output && small->screen() == output) {
+    // The left one first, so the second pairs beside it.
+    if (pair.at(0).step.side == QLatin1String("right")) pair.swapItemsAt(0, 1);
+    placeSignInPane(pair, 0);
+}
+
+void Effect::placeSignInPane(QList<Memory::ReadyPlacement> pair, int index)
+{
+    if (index >= pair.size()) {
+        for (const auto &ready : std::as_const(pair))
+            if (ready.step.active) (void)activateApplicationWindow(ready.windowId);
+        return;
+    }
+    const Memory::ReadyPlacement next = pair.at(index);
+    KWin::EffectWindow *window = nullptr;
+    for (KWin::EffectWindow *candidate : KWin::effects->stackingOrder())
+        if (candidate && !candidate->isDeleted() && windowIdentity(candidate) == next.windowId) window = candidate;
+    KWin::LogicalOutput *output = screenNamed(next.step.output);
+    bool placed = false;
+    if (window && output) {
+        bool ownsCards = false;
+        {
             SessionScope scope(this, m_scopedSession, stageKeyFor(output));
-            paired = m_cardStage->liveCardIndex(large) >= 0 && m_cardStage->liveCardIndex(small) >= 0
-                && pairCardsIntoBento(output, large, small,
-                       BentoSidePlacement{remembered->side == QLatin1String("right"), true});
-            if (paired) observeCardOwnership();
+            ownsCards = m_cardStage->canOwnCards(output);
         }
-        qInfo() << "Kadunce" << Revision << (paired ? "put back" : "could not put back") << "the pair"
-                << logNameOf(large) << "in the larger pane with" << logNameOf(small) << "as they stood at sign-out";
-    });
+        const QRectF area(output->geometry());
+        const QPointF point = Memory::bringBackPoint(next, area, ownsCards);
+        const PlacementAim aim = placementAim({{output->name(), area, ownsCards}}, point);
+        placed = aim.kind != PlacementAimKind::None && placeWindow(window, aim, point);
+    }
+    qInfo() << "Kadunce" << Revision << (placed ? "puts back" : "could not put back") << logNameOf(window)
+            << "on the" << next.step.side << "as it stood at sign-out";
+    if (!placed) return;
+    // The second pane goes once the first stands, which placing takes a turn
+    // or two to finish.
+    QTimer::singleShot(150, this, [this, pair, index] { placeSignInPane(pair, index + 1); });
 }
 
 void Effect::cancelBringBack(const QString &requestToken)
