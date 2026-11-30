@@ -150,11 +150,32 @@ CardStageController::CardStageController(CardStageHost *host)
         const auto target = activePlacement(tablet);
         if (window->frameGeometry().toRect() == target) return;
         --m_activeSettleRemaining;
-        QScopedValueRollback<bool> applying(m_applyingWindowState, true);
-        client->moveResize(KWin::RectF(target));
+        // A card left by a layout ending grows from its pane into its place,
+        // drawn from the picture it has until its client draws the new size,
+        // as it grows into room a panel gave up: set there at once, its
+        // frame stood at the new size before its client drew, which flashed.
+        const KWin::Rect current = client->moveResizeGeometry().toRect();
+        const bool grows = target.x() <= current.x() && target.y() <= current.y()
+            && target.x() + target.width() >= current.x() + current.width()
+            && target.y() + target.height() >= current.y() + current.height();
+        if (grows) {
+            drawWorkAreaFollow(window, target, true);
+            if (m_workAreaFollow) {
+                // At the pace and ease a layout's panes move at, not a panel's.
+                m_workAreaFollow->duration = std::max(1, motion(220));
+                m_workAreaFollow->curve = QEasingCurve::OutCubic;
+                m_workAreaStep.start();
+                stepWorkAreaFollow();
+            }
+        }
+        if (!grows || !m_workAreaFollow) {
+            QScopedValueRollback<bool> applying(m_applyingWindowState, true);
+            client->moveResize(KWin::RectF(target));
+        }
         KWin::effects->addRepaintFull();
         qInfo() << "Kadunce Active source settle" << logNameOf(window)
-                << "target" << target << "remaining" << m_activeSettleRemaining;
+                << "target" << target << "remaining" << m_activeSettleRemaining
+                << (grows && m_workAreaFollow ? "grown into it" : "at once");
     });
 }
 

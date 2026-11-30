@@ -416,6 +416,15 @@ void DesktopStageController::finishRail(bool commit)
     KWin::effects->addRepaintFull();
 }
 
+std::optional<double> DesktopStageController::paneShare(const QString &outputName, KWin::EffectWindow *window) const
+{
+    const auto found = m_sessions.constFind(outputName);
+    if (found == m_sessions.cend()) return std::nullopt;
+    const int index = found->windows.indexOf(window);
+    if (index < 0 || index >= int(found->rects.size())) return std::nullopt;
+    return found->rects[std::size_t(index)].width;
+}
+
 bool DesktopStageController::setPaneShare(const QString &outputName, KWin::EffectWindow *window, double share)
 {
     auto found = m_sessions.find(outputName);

@@ -618,9 +618,12 @@ void Effect::toggleBento()
         KWin::EffectWindow *left = former.at(0)->frameGeometry().x() <= former.at(1)->frameGeometry().x()
             ? former.at(0).data() : former.at(1).data();
         KWin::EffectWindow *right = left == former.at(0).data() ? former.at(1).data() : former.at(0).data();
+        // The pane's own share, not its frame, which the gap between them
+        // narrows and would creep the split toward the middle each time.
         const double area = workAreaForCardStage(target).width();
-        if (area > 0) {
-            const double share = std::round(left->frameGeometry().width() / area * 1000.0) / 1000.0;
+        const std::optional<double> placed = m_desktopStage->paneShare(target->name(), left);
+        if (placed || area > 0) {
+            const double share = placed ? *placed : std::round(left->frameGeometry().width() / area * 1000.0) / 1000.0;
             m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), share});
             qInfo() << "Kadunce" << Revision << "keeps the split of" << logNameOf(left) << share << "beside"
                     << logNameOf(right) << "for the key to pair them again";
