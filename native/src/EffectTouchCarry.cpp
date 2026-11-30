@@ -211,8 +211,11 @@ bool Effect::carryActiveWindow(const QString &token, uint pid, const QString &ap
 
 bool Effect::carryAskedFor(KWin::EffectWindow *window, const std::function<void()> &admit)
 {
+    // Only a window proper: a tooltip or a preview its application pops up
+    // over the tab in hand is not the window asked for, and leaves the ask be.
     if (m_carryAsk.token.isEmpty() || !window || !window->window() || window->window()->pid() != m_carryAsk.pid
-        || steadyMs() - m_carryAsk.at > AskAfterMs) return false;
+        || steadyMs() - m_carryAsk.at > AskAfterMs || !window->isNormalWindow() || window->isModal()
+        || window->transientFor()) return false;
     const QString token = std::exchange(m_carryAsk.token, QString());
     if (cardTuning().pulledOutTab == CardTuning::PulledOut::None) {
         qInfo().noquote() << "Kadunce" << Revision << "opens" << logNameOf(window) << "for" << token
