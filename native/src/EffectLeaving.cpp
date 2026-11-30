@@ -92,7 +92,7 @@ std::optional<QRectF> Effect::layoutEndRect(const KWin::EffectWindow *window) co
 
 void Effect::settleLayoutEndHold()
 {
-    if (m_layoutEndHold.isEmpty()) return;
+    if (m_layoutEndHold.isEmpty() || m_layoutEndThen) return;
     // Held until the card in use has grown over them and its app answered,
     // or, should it not grow, a moment; never longer than a second.
     constexpr qint64 Ungrown = 150, Longest = 900;
@@ -102,6 +102,14 @@ void Effect::settleLayoutEndHold()
     // has drawn into its new room: let go before, the panes it had not yet
     // covered showed wallpaper, or a flat band where its app had not drawn.
     const bool growing = front && (m_cardStage->workAreaFollowRect(front) || m_heldPictures.count(front));
+    // The card in use, once it keeps a picture of its own, is drawn from that
+    // and never again from where it stood: let go of its own picture, it
+    // showed the pair again for some frames.
+    if (front) {
+        const auto own = m_heldPictures.find(front);
+        if (own != m_heldPictures.end() && own->second.picture.taken())
+            m_layoutEndHold.removeIf([front](const LayoutEndHold &held) { return held.window == front; });
+    }
     if (growing) m_layoutEndGrew = true;
     const qint64 since = m_layoutEndSince.elapsed();
     if ((m_layoutEndGrew && !growing) || (!m_layoutEndGrew && since > Ungrown) || since > Longest) {

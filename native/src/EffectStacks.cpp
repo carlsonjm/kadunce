@@ -248,6 +248,9 @@ void Effect::captureHeldPictures()
         m_capturingHeld = before;
         if (taken) stood.pictureOffset = QRectF(window->expandedGeometry()).topLeft() - QRectF(window->frameGeometry()).topLeft();
     }
+    // Kept, the layout ends, outside the paint.
+    if (m_layoutEndThen)
+        QTimer::singleShot(0, this, [this] { if (auto then = std::exchange(m_layoutEndThen, {})) then(); });
     for (auto &[window, held] : m_heldPictures) {
         if (!held.resize || held.picture.taken() || window->isDeleted()) continue;
         m_capturingHeld = window;
@@ -306,7 +309,9 @@ void Effect::probeHeldPictures(KWin::LogicalOutput *screen)
         const RegionProbe across = right.isEmpty() ? RegionProbe{} : RegionProbe::read(right, drawIt);
         const RegionProbe down = below.isEmpty() ? RegionProbe{} : RegionProbe::read(below, drawIt);
         m_capturingHeld = before;
-        if ((right.isEmpty() || across.drawn()) && (below.isEmpty() || down.drawn())) {
+        // Its first picture at a new size can carry only the bars that span it,
+        // the rest still to come: it is drawn when two have shown its room drawn.
+        if ((right.isEmpty() || across.drawn()) && (below.isEmpty() || down.drawn()) && held.drawnSince >= 2) {
             held.contentSeen = true;
             qInfo().noquote() << "Kadunce" << Revision << "sees" << logNameOf(window) << "draw into its new room"
                               << held.firstDrawn.elapsed() << "ms after its first picture at the new size, after"
@@ -735,40 +740,52 @@ void Effect::toggleBento()
         m_layoutEndSince.start();
         m_layoutEndGrew = false;
     }
-    (void)m_desktopStage->toggleOnOutput(target->name());
-    observeCardOwnership();
-    // §11, Every display: a layout ended by the key leaves its windows as
-    // cards, the one in use Active, so the key pairs them again. With cards
-    // already held behind the layout, its panes join them.
-    if (!m_cardsOnEveryDisplay || !m_cardStage->canOwnCards(target)) return;
-    // Each pane's Stack is a Stack in the row again, whole, so the key lays
-    // out only its face.
-    onThisStageLater(0, [this, former, inUse, inFront, target = QPointer(target)] {
-        if (!m_cardStage->isActive()) {
-            (void)startTabletInCards(inUse);
-            m_cardStage->settlePaneStacks();
-            return;
-        }
-        if (!target || m_desktopStage->hasSessionOnOutput(target->name())) return;
-        for (const auto &window : former)
-            if (window && !window->isDeleted() && window->screen() == target
-                && m_cardStage->liveCardIndex(window) < 0)
-                (void)m_cardStage->admitArrivalAsCard(window);
-        m_cardStage->settlePaneStacks();
-        KWin::EffectWindow *front = inFront && !inFront->isDeleted()
-            && m_cardStage->liveCardIndex(inFront) >= 0 ? inFront.data() : nullptr;
-        KWin::EffectWindow *active = front ? front : inUse.data();
-        if (active && m_cardStage->liveCardIndex(active) >= 0) (void)m_cardStage->promoteToActive(active);
-        qInfo() << "Kadunce" << Revision << "ended the layout on" << target->name()
-                << "into cards," << (active ? logNameOf(active) : QString()) << "Active";
-        if (front && pairActiveCardIntoBento(target)) {
-            qInfo() << "Kadunce" << Revision << "laid the layout on" << target->name()
-                    << "out again with" << logNameOf(front) << "in it";
-            QTimer::singleShot(0, this, [this, target] { fillLayoutWithCards(target); });
-        }
+    // The layout ends once those pictures are kept, on the next frame, before
+    // any pane is given its card's size: kept after, a quick app had already
+    // drawn itself anew, and its pane showed laid out again where it stood.
+    auto finish = [this, former, inUse, inFront, target = QPointer(target)] {
+        if (!target) return;
+        m_layoutEndSince.start();
+        (void)m_desktopStage->toggleOnOutput(target->name());
         observeCardOwnership();
-        Q_EMIT workspaceContextChanged();
-    });
+        // §11, Every display: a layout ended by the key leaves its windows as
+        // cards, the one in use Active, so the key pairs them again. With cards
+        // already held behind the layout, its panes join them.
+        if (!m_cardsOnEveryDisplay || !m_cardStage->canOwnCards(target)) return;
+        // Each pane's Stack is a Stack in the row again, whole, so the key lays
+        // out only its face.
+        onThisStageLater(0, [this, former, inUse, inFront, target = QPointer(target)] {
+            if (!m_cardStage->isActive()) {
+                (void)startTabletInCards(inUse);
+                m_cardStage->settlePaneStacks();
+                return;
+            }
+            if (!target || m_desktopStage->hasSessionOnOutput(target->name())) return;
+            for (const auto &window : former)
+                if (window && !window->isDeleted() && window->screen() == target
+                    && m_cardStage->liveCardIndex(window) < 0)
+                    (void)m_cardStage->admitArrivalAsCard(window);
+            m_cardStage->settlePaneStacks();
+            KWin::EffectWindow *front = inFront && !inFront->isDeleted()
+                && m_cardStage->liveCardIndex(inFront) >= 0 ? inFront.data() : nullptr;
+            KWin::EffectWindow *active = front ? front : inUse.data();
+            if (active && m_cardStage->liveCardIndex(active) >= 0) (void)m_cardStage->promoteToActive(active);
+            qInfo() << "Kadunce" << Revision << "ended the layout on" << target->name()
+                    << "into cards," << (active ? logNameOf(active) : QString()) << "Active";
+            if (front && pairActiveCardIntoBento(target)) {
+                qInfo() << "Kadunce" << Revision << "laid the layout on" << target->name()
+                        << "out again with" << logNameOf(front) << "in it";
+                QTimer::singleShot(0, this, [this, target] { fillLayoutWithCards(target); });
+            }
+            observeCardOwnership();
+            Q_EMIT workspaceContextChanged();
+        });
+    };
+    if (m_layoutEndHold.isEmpty()) { finish(); return; }
+    m_layoutEndThen = std::move(finish);
+    KWin::effects->addRepaintFull();
+    // Should no frame be drawn, it ends all the same.
+    QTimer::singleShot(100, this, [this] { if (auto then = std::exchange(m_layoutEndThen, {})) then(); });
 }
 
 void Effect::layOutFromSpread(KWin::LogicalOutput *output)
