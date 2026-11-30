@@ -394,7 +394,7 @@ void Effect::postPaintScreen()
     for (auto &m : m_bentoMotions)
         if (m.drawnMoving && !m.timer.isValid()) m.timer.start();
     if (m_settlingWindow && m_settleDrawnMoving && !m_dropSettleTimer.isValid()) m_dropSettleTimer.start();
-    settlePaneLeavers();
+    settlePaneLeavers(); settleLayoutEndHold();
     KWin::effects->postPaintScreen();
     if (std::exchange(m_framingTablet, false)) noteTabletFrameEnd(continueRepaint);
     // Spread, Bento and the rest open and close along many paths, each ending in a frame, so the context is
@@ -477,7 +477,7 @@ void Effect::prePaintWindow(KWin::RenderView *view,
     if (m_signInGlass.on && window == m_signInGlass.front) { data.setTransformed(); data.setTranslucent(); }
     else if (m_signInGlass.on && window->window() && window->window()->inherits("KWin::LayerShellV1Window")) data.setTranslucent();
     if (window == m_carriedWindow || (window == m_settlingWindow && dropSettleRect()) || bentoMotionRect(window) || m_sentAway.contains(window) || roomPreviewRect(window)
-        || yieldingPaneOpacity(window) || paneLeaverOpacity(window) || m_stackScrubShown.contains(window)
+        || yieldingPaneOpacity(window) || paneLeaverOpacity(window) || layoutEndRect(window) || m_stackScrubShown.contains(window)
         || m_roomOfferShown.contains(window) || stackJoinShrink(window) || stackJoinFan(window)) {
         data.setTransformed(); data.setTranslucent();
     }
@@ -1595,6 +1595,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         return paintResult(true);
     }
     if (hiddenOnOtherDesktop(window)) return paintResult(true);
+    if (const auto stood = paintLayoutEndHold(renderTarget, viewport, window, mask, deviceRegion, data)) return paintResult(*stood);
     if (const auto leaving = paneLeaverOpacity(window)) data.multiplyOpacity(*leaving);
     // A sleeping card stands in Spread dimmed, so it can be found and woken,
     // unless the context line says so instead and the card stands whole, or
