@@ -47,6 +47,7 @@ kcoreaddons_add_plugin(kwin4_effect_kadunce
         src/SearchTyping.h
         src/NoteStackRenderer.h
         src/KeptPicture.h
+        src/PictureProbe.h
         src/FrostedBox.h
         src/CardStageController.cpp
         src/CardTuning.h
