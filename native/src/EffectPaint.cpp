@@ -979,7 +979,7 @@ PaintResult Effect::paintScreen(const KWin::RenderTarget &renderTarget,
     m_stackHoldCentre.reset();
     m_settingsFrostDrawnOn = nullptr; m_signInGlassDrawnOn = nullptr;
     if (screen) m_frostDrawn.remove(screen->name());
-    if (!m_heldPictures.empty()) { captureHeldPictures(); probeHeldPictures(screen); }
+    if (!m_heldPictures.empty() || !m_layoutEndHold.isEmpty()) { captureHeldPictures(); probeHeldPictures(screen); }
     if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);    if (carryCardWaiting() || !m_carryAsk.token.isEmpty()) probeCarryCard();
     if (screen && screen == tabletOutput()) {
         // Only this display's: another's are read until it paints again.

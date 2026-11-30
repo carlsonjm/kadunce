@@ -167,7 +167,11 @@ double Effect::heldPictureShare(KWin::EffectWindow *window)
         if (kept.resize || kept.drawnSince < 2) return 1.0;
         if (m_cardStage->followedWorkArea(window)) {
             if (!kept.contentSeen) return 1.0;
-            kept.fade.start();
+            // Seen to have drawn its new room, the app's own picture takes
+            // over in one frame: faded over it, the two, laid out apart,
+            // showed as a doubled picture for some frames.
+            releaseHeldPicture(window);
+            return 0.0;
         }
     }
     const double left = kept.fade.isValid() ? 1.0 - double(kept.fade.elapsed()) / KeptPictureFadeMs : 0.0;
@@ -226,6 +230,24 @@ void Effect::captureOfferPictures()
 
 void Effect::captureHeldPictures()
 {
+    // The panes a layout Meta+B ended are kept as they were drawn in it, on
+    // the first frame after, before their apps draw the sizes they were given
+    // as cards: drawn live, a pane showed its app laid out anew and cut to its
+    // place, with wallpaper where its new size fell short of it.
+    for (auto &stood : m_layoutEndHold) {
+        if (!stood.window || stood.window->isDeleted() || stood.picture->taken()) continue;
+        KWin::EffectWindow *window = stood.window.data();
+        KWin::EffectWindow *before = std::exchange(m_capturingHeld, window);
+        const bool taken = stood.picture->take(window,
+            [&](const KWin::RenderTarget &target, const KWin::RenderViewport &viewport) {
+                KWin::WindowPaintData data;
+                data.setOpacity(1.0);
+                (void)painted([&] { return KWin::effects->drawWindow(target, viewport, window,
+                    PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT, KWin::Region::infinite(), data); });
+            });
+        m_capturingHeld = before;
+        if (taken) stood.pictureOffset = QRectF(window->expandedGeometry()).topLeft() - QRectF(window->frameGeometry()).topLeft();
+    }
     for (auto &[window, held] : m_heldPictures) {
         if (!held.resize || held.picture.taken() || window->isDeleted()) continue;
         m_capturingHeld = window;

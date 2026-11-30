@@ -77,9 +77,14 @@ std::optional<QRectF> Effect::layoutEndRect(const KWin::EffectWindow *window) co
 {
     if (m_layoutEndHold.isEmpty() || !window || window->isDeleted() || m_desktopStage->managesWindow(const_cast<KWin::EffectWindow *>(window)))
         return std::nullopt;
-    // The card in use is drawn as it grows, from the moment it is the one.
+    // The card in use stands where it stood until it keeps a picture of its
+    // own as it grows: drawn live before, it was drawn squeezed into its
+    // growth from a size its app had not drawn yet.
     if (m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Active
-        && m_cardStage->activeCardIdentity() == window) return std::nullopt;
+        && m_cardStage->activeCardIdentity() == window) {
+        const auto own = m_heldPictures.find(const_cast<KWin::EffectWindow *>(window));
+        if (own != m_heldPictures.end() && own->second.picture.taken()) return std::nullopt;
+    }
     for (const auto &held : m_layoutEndHold)
         if (held.window == window) return held.rect;
     return std::nullopt;
@@ -121,6 +126,10 @@ std::optional<bool> Effect::paintLayoutEndHold(const KWin::RenderTarget &renderT
     data.setXTranslation(stood->x() - frame.x());
     data.setYTranslation(stood->y() - frame.y());
     const auto clip = deviceRegion & KWin::Region(viewport.mapToDeviceCoordinatesAligned(KWin::RectF(*stood)));
+    // As it was drawn in the layout, once that picture is kept.
+    for (const auto &held : std::as_const(m_layoutEndHold))
+        if (held.window == window && held.picture->taken())
+            return held.picture->drawAt(viewport, renderTarget, window, clip, data, held.pictureOffset);
     return painted([&] { return KWin::effects->paintWindow(renderTarget, viewport, window,
         mask | PAINT_WINDOW_TRANSFORMED, clip, data); });
 }
