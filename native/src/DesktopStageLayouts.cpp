@@ -440,9 +440,6 @@ bool DesktopStageController::planSession(Session &session,
                 return smallestSide(*columns).has_value();
             };
             const bool fits = holdsMinimums();
-            // A card that must show and was kept out of a third column is
-            // the caller's to place: it takes a pane's place instead.
-            if (fits && requirePreferred && preferred && unfitted.contains(preferred)) return false;
             if (fits) {
                 // The same columns keep the places dividers gave them.
                 const bool same = session.placed && *session.placed == *columns
