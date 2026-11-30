@@ -321,10 +321,23 @@ bool Effect::carryCardReady(const QString &token)
     // Its application says the page in the carried card is drawn: it grows.
     if (token.isEmpty() || token != m_carryCardToken || !m_carryCardSize || !m_carryCardHeld.isValid()
         || m_carryCardPop.isValid()) return false;
-    qInfo().noquote() << "Kadunce" << Revision << "grows the card for" << token << "as its page is drawn,"
-                      << m_carryCardHeld.elapsed() << "ms after it was taken";
-    m_carryCardPop.start();
-    KWin::effects->addRepaintFull();
+    // The application has drawn it; the compositor has it with the window's
+    // next picture, so the card grows from then (or 70 ms at most), never
+    // showing a frame before the page is in it.
+    const QPointer<KWin::EffectWindow> window(m_carriedWindow);
+    const qint64 asked = m_carryCardHeld.elapsed();
+    auto grow = std::make_shared<std::function<void(const char *)>>();
+    *grow = [this, window, token, asked](const char *why) {
+        if (!window || window != m_carriedWindow || token != m_carryCardToken || m_carryCardPop.isValid()) return;
+        qInfo().noquote() << "Kadunce" << Revision << "grows the card for" << token << "as its page is drawn,"
+                          << asked << "ms after it was taken," << why;
+        m_carryCardPop.start();
+        KWin::effects->addRepaintFull();
+    };
+    if (window)
+        connect(window, &KWin::EffectWindow::windowDamaged, this,
+                [grow](KWin::EffectWindow *) { (*grow)("with its next picture"); }, Qt::SingleShotConnection);
+    QTimer::singleShot(70, this, [grow] { (*grow)("with no picture since"); });
     return true;
 }
 
