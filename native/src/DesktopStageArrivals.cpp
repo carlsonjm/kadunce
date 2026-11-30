@@ -1167,7 +1167,7 @@ bool DesktopStageController::transferCardWindow(KWin::EffectWindow *window, KWin
     } else {
         if (!applyNativePlacement(client.data(), target.data(), geometry, valid)) return true;
         KWin::workspace()->raiseWindow(client);
-        if (valid()) KWin::workspace()->activateWindow(client, true);
+        if (valid()) focusShownWindow(client);
     }
     return true;
 }

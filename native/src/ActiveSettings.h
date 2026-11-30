@@ -19,7 +19,8 @@ inline const QStringList &settingsKeys()
     static const QStringList keys{QStringLiteral("ActiveCardGutter"), QStringLiteral("CardCornerRadius"),
         QStringLiteral("SleepingDimmed"), QStringLiteral("StackPauseMs"), QStringLiteral("StackBehind"),
         QStringLiteral("SpreadPeek"), QStringLiteral("CardShadow"),
-        QStringLiteral("EdgeSwipeLeft"), QStringLiteral("EdgeSwipeRight")};
+        QStringLiteral("EdgeSwipeLeft"), QStringLiteral("EdgeSwipeRight"),
+        QStringLiteral("PulledOutTab")};
     return keys;
 }
 
@@ -64,6 +65,9 @@ private:
             != QStringLiteral("none");
         tuning.spreadPeek = std::clamp(group.readEntry("SpreadPeek", CardTuning::DefaultSpreadPeek), 0.0, 1.0);
         tuning.shadow = std::clamp(group.readEntry("CardShadow", 0.0), 0.0, 1.0);
+        const QString pulled = group.readEntry("PulledOutTab", QStringLiteral("pane")).trimmed().toLower();
+        tuning.pulledOutTab = pulled == QStringLiteral("stack") ? CardTuning::PulledOut::Stack
+            : pulled == QStringLiteral("none") ? CardTuning::PulledOut::None : CardTuning::PulledOut::Pane;
         setCardTuning(tuning);
         if (!(tuning == tuningBefore) && m_tuningChanged) m_tuningChanged();
     }

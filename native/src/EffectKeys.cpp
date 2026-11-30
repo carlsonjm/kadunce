@@ -548,6 +548,7 @@ void Effect::runKeyAction(KeyAction action)
     case KeyAction::Release: release(); break;
     case KeyAction::Open: activateSelectedFromInput(); break;
     case KeyAction::Back:
+        if (leaveEmptySpreadNow()) break;
         if (m_cardStage->backFromSpread()) activateSelectedFromInput();
         break;
     case KeyAction::Table: toggleTable(); break;

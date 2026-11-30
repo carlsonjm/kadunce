@@ -31,6 +31,12 @@ struct CardTuning {
     // CardShadow: how deep a shadow each loose window and card casts on what
     // is under it, from 0, none, which is Kadunce's own, to 1, the deepest.
     double shadow = 0.0;
+    // PulledOutTab: where a tab pulled out of its window by touch or mouse
+    // settles when let go where nothing else takes it: "pane" beside the
+    // window it came from, Kadunce's own; "stack" in front of it as a Stack;
+    // "none" not carried at all, opened as any new window is.
+    enum class PulledOut { Pane, Stack, None };
+    PulledOut pulledOutTab = PulledOut::Pane;
 
     [[nodiscard]] double stackPauseScale() const { return double(stackPauseMs) / DefaultStackPauseMs; }
     bool operator==(const CardTuning &) const = default;

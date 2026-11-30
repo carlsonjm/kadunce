@@ -209,7 +209,7 @@ bool WorkspaceInputRouter::routePointerMotion(KWin::PointerMotionEvent *event)
 
 bool WorkspaceInputRouter::routePointerButton(KWin::PointerButtonEvent *event)
 {
-    if (event->state == KWin::PointerButtonState::Pressed) m_target->settleChosenCardForInput();
+    if (event->state == KWin::PointerButtonState::Pressed) m_target->settleChosenCardForInput(event->position);
     if (m_target->tableOpenForInput() || m_tablePointer) {
         // A button already held by a client when Table opened ends there.
         if (event->state == KWin::PointerButtonState::Released && !m_tablePointer
@@ -543,7 +543,7 @@ bool WorkspaceInputRouter::routeTouchDown(KWin::TouchDownEvent *event)
 {
     m_target->touchReachedRouterForInput(event->id);
     forgetLiftedTouches(event->id);
-    m_target->settleChosenCardForInput();
+    m_target->settleChosenCardForInput(event->pos);
     m_observedTouchIds.insert(event->id);
     // Each contact in the bottom swipe's band says where it went, so a swipe
     // that did not open Spread can be read back.

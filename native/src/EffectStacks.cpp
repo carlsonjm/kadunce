@@ -95,6 +95,10 @@ namespace
 // The longest a resized card keeps its earlier picture, should its app be
 // slow to draw at the new size.
 constexpr int HeldPictureLimitMs = 300;
+// The card in use keeps its earlier picture at least this long after its app
+// first draws at the new size: an app's first frames there can be laid out
+// only in part, the rest of the window dark.
+constexpr qint64 KeptPictureSettleMs = 160;
 }
 
 bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
@@ -107,7 +111,9 @@ bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
     held.damaged = connect(window, &KWin::EffectWindow::windowDamaged, this, [this](KWin::EffectWindow *damaged) {
         const auto it = m_heldPictures.find(damaged);
         if (it == m_heldPictures.end() || it->second.resize || !it->second.picture.taken()) return;
-        if (QSizeF(damaged->bufferGeometry().size()) != it->second.bufferAtCapture) ++it->second.drawnSince;
+        if (QSizeF(damaged->bufferGeometry().size()) == it->second.bufferAtCapture) return;
+        if (!it->second.firstDrawn.isValid()) it->second.firstDrawn.start();
+        ++it->second.drawnSince;
     });
     KWin::effects->addRepaintFull();
     // Whatever the paints do, the card is resized and its picture let go.
@@ -118,8 +124,15 @@ bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
         if (it == m_heldPictures.end()) return;
         // The card in use never loses it in one frame: it fades from here.
         if (!it->second.resize && it->second.picture.taken() && m_cardStage->followedWorkArea(guard.data())) {
-            if (!it->second.fade.isValid()) it->second.fade.start();
-            KWin::effects->addRepaintFull();
+            // Not before its app has drawn at the new size for a moment, or,
+            // drawing nothing yet, a moment more.
+            const auto &first = it->second.firstDrawn;
+            const qint64 wait = first.isValid() ? std::max<qint64>(0, KeptPictureSettleMs - first.elapsed()) : KeptPictureSettleMs;
+            QTimer::singleShot(int(wait), this, [this, guard] {
+                const auto kept = guard ? m_heldPictures.find(guard.data()) : m_heldPictures.end();
+                if (kept != m_heldPictures.end() && !kept->second.fade.isValid()) kept->second.fade.start();
+                KWin::effects->addRepaintFull();
+            });
             return;
         }
         auto resize = std::move(it->second.resize);
@@ -150,7 +163,10 @@ double Effect::heldPictureShare(KWin::EffectWindow *window)
     auto &kept = held->second;
     if (!kept.fade.isValid()) {
         if (kept.resize || kept.drawnSince < 2) return 1.0;
-        if (m_cardStage->followedWorkArea(window)) kept.fade.start();
+        if (m_cardStage->followedWorkArea(window)) {
+            if (kept.firstDrawn.isValid() && kept.firstDrawn.elapsed() < KeptPictureSettleMs) return 1.0;
+            kept.fade.start();
+        }
     }
     const double left = kept.fade.isValid() ? 1.0 - double(kept.fade.elapsed()) / KeptPictureFadeMs : 0.0;
     if (left > 0.0) return std::min(left, 0.999);
@@ -372,9 +388,84 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
     // partner too, its Stack waiting behind the pane it takes.
     auto *active = m_cardStage->activeCardIdentity();
     if (!output || !active) return false;
-    return pairCardsIntoBento(output, active,
-        m_cardStage->partnerForSideSnap(active, false, nullptr, connectedOutputForDesktopStage(output)),
-        BentoSidePlacement{false, true});
+    KWin::EffectWindow *partner
+        = m_cardStage->partnerForSideSnap(active, false, nullptr, connectedOutputForDesktopStage(output));
+    // The window with more to show takes the larger, left pane, whichever of
+    // the two is in use: the one wider when they last stood together, else
+    // the kind of app that stands wider, else the one that needs more room.
+    // Two the key ended stand again as they were, whichever is in use.
+    // Two the key paired before stand again as they stood when it ended them.
+    if (partner && partner != active) {
+        const auto kept = m_pairSplits.constFind(pairKey(naturalAppOf(active), naturalAppOf(partner)));
+        if (kept != m_pairSplits.cend()) {
+            KWin::EffectWindow *left = naturalAppOf(partner) == kept->first ? partner : active;
+            KWin::EffectWindow *right = left == partner ? active : partner;
+            if (!pairCardsIntoBento(output, left, right, BentoSidePlacement{false, true})) return false;
+            const bool shared = m_desktopStage->setPaneShare(output->name(), left, kept->second);
+            qInfo() << "Kadunce" << Revision << (shared ? "pairs" : "pairs, could not size,") << logNameOf(left)
+                    << "at" << kept->second << "beside" << logNameOf(right) << "as the key last ended them";
+            return true;
+        }
+    }
+    const bool swap = partner && partner != active && wantsTheLargerPane(partner, active);
+    if (swap)
+        qInfo() << "Kadunce" << Revision << "gives" << logNameOf(partner) << "the larger pane over"
+                << logNameOf(active) << "as it has more to show";
+    KWin::EffectWindow *lead = swap ? partner : active;
+    KWin::EffectWindow *beside = swap ? active : partner;
+    if (!pairCardsIntoBento(output, lead, beside, BentoSidePlacement{false, true})) return false;
+    // The split these two stood at when the session ended comes back with
+    // them; not known, they stand as halves.
+    const auto last = lastShareOf(lead, output);
+    const double share = last ? *last : .5;
+    if (m_desktopStage->setPaneShare(output->name(), lead, share))
+        qInfo() << "Kadunce" << Revision << "gives" << logNameOf(lead) << share
+                << (last ? "of the width it had last" : "of the width, as halves");
+    return true;
+}
+
+QString Effect::pairKey(const QString &a, const QString &b)
+{
+    return a < b ? a + QLatin1Char('|') + b : b + QLatin1Char('|') + a;
+}
+
+std::optional<double> Effect::lastShareOf(KWin::EffectWindow *window, KWin::LogicalOutput *output) const
+{
+    // A width taught by one app alone (a lone card, another pairing) says
+    // nothing of this pair, so only the share it stood at in a pair counts.
+    if (!window || !output) return std::nullopt;
+    if (const auto *remembered = rememberedAtSignOut(window);
+        remembered && remembered->share > 0.0 && remembered->share < 1.0 && remembered->role == Memory::Role::Pane)
+        return remembered->share;
+    return std::nullopt;
+}
+
+bool Effect::wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const
+{
+    if (!window || !than || !window->window() || !than->window()) return false;
+    // How each stood at sign-out, when both were remembered as panes or cards
+    // of a share of their display's width.
+    const auto rank = [](const QString &size) {
+        return size == QLatin1String("third") ? 1 : size == QLatin1String("half") ? 2
+             : size == QLatin1String("twoThirds") ? 3 : 0;
+    };
+    const auto *mine = rememberedAtSignOut(window);
+    const auto *theirs = rememberedAtSignOut(than);
+    if (mine && theirs && rank(mine->size) > 0 && rank(theirs->size) > 0 && rank(mine->size) != rank(theirs->size))
+        return rank(mine->size) > rank(theirs->size);
+    // Else the one whose kind of app stands wider on this display, as a chat
+    // or a browser does beside a terminal.
+    if (KWin::LogicalOutput *output = window->screen()) {
+        const auto wants = naturalNeedForDesktopStage(window, output);
+        const auto other = naturalNeedForDesktopStage(than, output);
+        if (wants && other && std::abs(wants->width - other->width) > .05) return wants->width > other->width;
+    }
+    // Else the one whose app asks for more width at the least.
+    const double least = window->window()->minSize().width();
+    const double other = than->window()->minSize().width();
+    qInfo() << "Kadunce" << Revision << "compares" << logNameOf(window) << "least width" << least << "with"
+            << logNameOf(than) << other;
+    return least > other * 1.25 && least - other > 80.0;
 }
 
 bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output,
@@ -538,6 +629,34 @@ void Effect::toggleBento()
         ? m_cardStage->activeCardIdentity() : nullptr;
     qInfo() << "Kadunce" << Revision << "Meta+B on" << target->name() << "with a layout of"
             << former.size() << (inFront ? QString(QStringLiteral("behind ") + logNameOf(inFront)) : QStringLiteral("shown"));
+    // The split of a pair the key ends comes back when the key pairs them again.
+    if (former.size() == 2 && former.at(0) && former.at(1)) {
+        KWin::EffectWindow *left = former.at(0)->frameGeometry().x() <= former.at(1)->frameGeometry().x()
+            ? former.at(0).data() : former.at(1).data();
+        KWin::EffectWindow *right = left == former.at(0).data() ? former.at(1).data() : former.at(0).data();
+        // The pane's own share, not its frame, which the gap between them
+        // narrows and would creep the split toward the middle each time.
+        const double area = workAreaForCardStage(target).width();
+        const std::optional<double> placed = m_desktopStage->paneShare(target->name(), left);
+        if (placed || area > 0) {
+            const double share = placed ? *placed : std::round(left->frameGeometry().width() / area * 1000.0) / 1000.0;
+            m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), share});
+            qInfo() << "Kadunce" << Revision << "keeps the split of" << logNameOf(left) << share << "beside"
+                    << logNameOf(right) << "for the key to pair them again";
+        }
+    }
+    // Its panes are drawn where they stood until the card in use has grown
+    // over them: left to the cards, each was undrawn from the layout's end,
+    // the whole display wallpaper for a frame, and then the one in use grew
+    // over wallpaper where the others had been.
+    m_layoutEndHold.clear();
+    if (m_cardsOnEveryDisplay && m_cardStage->canOwnCards(target) && !inFront) {
+        for (const auto &pane : former)
+            if (pane && !pane->isDeleted() && pane->screen() == target)
+                m_layoutEndHold.append({pane, QRectF(pane->frameGeometry())});
+        m_layoutEndSince.start();
+        m_layoutEndGrew = false;
+    }
     (void)m_desktopStage->toggleOnOutput(target->name());
     observeCardOwnership();
     // §11, Every display: a layout ended by the key leaves its windows as
@@ -695,6 +814,9 @@ void Effect::toggleOwnedPresentation(bool growToActive)
     if (m_cardStage->launcherGuestActive()) {
         dismissLauncherGuestFromInput();
     }
+    // Meta+S, a swipe or a dock button closes a Spread holding no card as it
+    // closes any other.
+    if (leaveEmptySpreadNow()) return;
     {
         // §2: the live session's panes become cards in Spread, whether or not
         // this stage already owns individual cards beside them.

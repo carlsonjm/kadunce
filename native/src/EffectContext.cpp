@@ -222,6 +222,8 @@ QJsonObject Effect::cardStageContext() const
         // Said as the closing begins, so what leaves with Spread is gone by
         // the time the card is whole.
         {QStringLiteral("spreadClosing"), m_cardStage->isActive() && m_cardStage->spreadClosing()},
+        // Spread is open with no card in it: nothing is open on its display.
+        {QStringLiteral("spreadEmpty"), m_cardStage->emptySpread()},
         {QStringLiteral("launcherGuestActive"), m_cardStage->launcherGuestActive()},
         {QStringLiteral("selectedCardId"), workspace.selectedCardId.isEmpty()
             ? QJsonValue(QJsonValue::Null) : QJsonValue(workspace.selectedCardId)},
@@ -237,7 +239,7 @@ QJsonValue Effect::spreadEntryContext() const
         return QJsonValue(QJsonValue::Null);
     const SpreadModel &model = m_cardStage->model();
     const auto &cards = m_cardStage->liveCards();
-    const int id = model.count() > 0 ? model.idAtOffset(0) : 0;
+    const int id = model.count() > 0 ? m_cardStage->rowHeadingId() : 0;
     KWin::EffectWindow *window = id >= 1 && id <= cards.size() ? cards.at(id - 1).data() : nullptr;
     if (!window || window->isDeleted()) return QJsonValue(QJsonValue::Null);
     const int size = std::max(1, model.stackSizeForId(id));
@@ -263,7 +265,7 @@ QString Effect::contextLineSignature() const
         }
         const SpreadModel &model = m_cardStage->model();
         const auto &cards = m_cardStage->liveCards();
-        const int id = model.count() > 0 ? model.idAtOffset(0) : 0;
+        const int id = model.count() > 0 ? m_cardStage->rowHeadingId() : 0;
         KWin::EffectWindow *window = id >= 1 && id <= cards.size() ? cards.at(id - 1).data() : nullptr;
         if (window && !window->isDeleted()) {
             signature += QStringLiteral("%1 %2 %3 %4 %5").arg(id)
@@ -872,6 +874,16 @@ bool Effect::placeWindow(KWin::EffectWindow *window, const PlacementAim &aim, QP
             if (m_carriedWindow || m_nativeCarry || m_desktopStage->managesWindow(window)
                 || !admitTransferredWindowToTablet(window, output, [] { return true; })
                 || m_cardStage->liveCardIndex(window) < 0) return false;
+            (void)m_cardStage->promoteToActive(window);
+            observeCardOwnership();
+        } else if (!card) {
+            // One already here that no stage took as it opened, as a layout's
+            // window sent across before it was shown, is taken as a card now;
+            // left as it is, it would stand unseen behind the Active card.
+            if (m_carriedWindow || m_nativeCarry || m_desktopStage->managesWindow(window)) return false;
+            if (!m_cardStage->handleWindowAdded(window) && !(!m_cardStage->isActive() && startTabletInCards(window)))
+                return false;
+            if (m_cardStage->liveCardIndex(window) < 0) return false;
             (void)m_cardStage->promoteToActive(window);
             observeCardOwnership();
         }

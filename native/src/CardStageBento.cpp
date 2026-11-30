@@ -47,8 +47,9 @@ void CardStageController::toggle(bool)
     m_restoredMinimizations.clear();
     rebuildLiveCards();
     if (m_workspace.windows().isEmpty()) {
-        qWarning() << "Kadunce" << Revision
-                   << "has no eligible live window on the tablet";
+        // Only a card display has a Spread; plain monitors open none.
+        if (m_host->tabletOutputForCardStage()) openEmptySpread("nothing is open on its display");
+        else qInfo() << "Kadunce" << Revision << "has no card display to open Spread on";
         return;
     }
     m_active = true;
@@ -519,7 +520,7 @@ void CardStageController::release()
         && releasedWindow->isOnCurrentDesktop()
         && KWin::effects->sessionState() == KWin::SessionState::Normal) {
         KWin::workspace()->raiseWindow(releasedWindow->window());
-        KWin::workspace()->activateWindow(releasedWindow->window(), true);
+        focusShownWindow(releasedWindow->window());
         qInfo() << "Kadunce fullscreen release: direct scene, restored focus"
                 << logNameOf(releasedWindow) << releasedWindow->frameGeometry();
     }
@@ -1137,7 +1138,7 @@ bool CardStageController::admitArrivalAsCard(KWin::EffectWindow *window, std::op
     if (m_presentation == CardPresentation::Bento) KWin::workspace()->lowerWindow(window->window());
     KWin::effects->addRepaintFull();
     qInfo() << "Kadunce" << Revision << "took" << logNameOf(window)
-            << "as a card after its display went away;"
+            << "as a card arriving on its display;"
             << m_workspace.windows().size() << "individual cards";
     return true;
 }
@@ -1167,12 +1168,24 @@ bool CardStageController::emptySpread() const
         && !m_launcherGuestActive && !m_cardGrabActive;
 }
 
+void CardStageController::openEmptySpread(const char *why)
+{
+    // §4 Spread: with nothing to show, Spread is still a place to be. The
+    // panels and Search come with it, and it ends as any Spread does.
+    m_active = true;
+    m_presentation = CardPresentation::Spread;
+    m_returnToDesktop = false;
+    m_host->setPagingShortcutsForCardStage(true);
+    syncSelectedElevation();
+    KWin::effects->addRepaintFull();
+    qInfo() << "Kadunce" << Revision << "opened a Spread holding no card:" << why;
+}
+
 bool CardStageController::leaveEmptySpread(bool layoutShown)
 {
     if (!emptySpread()) return false;
-    // §2: a Spread holding no card has nothing to show or choose, so it is no
-    // presentation at all. The display shows its layout again, or the stage
-    // stops, and input reaches the windows under it.
+    // §4 Spread: a Spread holding no card ends as any Spread does, back to
+    // the layout its display shows, or the stage stops.
     stopOpeningSpread();
     clearCardTransition();
     m_returnToDesktop = false;

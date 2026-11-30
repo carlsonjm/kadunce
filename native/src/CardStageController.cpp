@@ -143,6 +143,10 @@ CardStageController::CardStageController(CardStageHost *host)
             || !m_activeRestore.valid || !window || window->isDeleted()
             || !window->window() || !tablet || m_activeSettleRemaining <= 0
             || m_workAreaStep.isActive()) return;
+        // Still growing into its place, or held there for its client's
+        // answer: a second settle would start the growth again from where it
+        // is drawn, and ask its client a second time mid-way.
+        if (workAreaFollowRect(window)) return;
         auto *client = window->window();
         if (client->isInteractiveMove() || client->isInteractiveResize()
             || client->isFullScreen() || client->maximizeMode() != KWin::MaximizeRestore
@@ -150,11 +154,32 @@ CardStageController::CardStageController(CardStageHost *host)
         const auto target = activePlacement(tablet);
         if (window->frameGeometry().toRect() == target) return;
         --m_activeSettleRemaining;
-        QScopedValueRollback<bool> applying(m_applyingWindowState, true);
-        client->moveResize(KWin::RectF(target));
+        // A card left by a layout ending grows from its pane into its place,
+        // drawn from the picture it has until its client draws the new size,
+        // as it grows into room a panel gave up: set there at once, its
+        // frame stood at the new size before its client drew, which flashed.
+        const KWin::Rect current = client->moveResizeGeometry().toRect();
+        const bool grows = target.x() <= current.x() && target.y() <= current.y()
+            && target.x() + target.width() >= current.x() + current.width()
+            && target.y() + target.height() >= current.y() + current.height();
+        if (grows) {
+            drawWorkAreaFollow(window, target, true);
+            if (m_workAreaFollow) {
+                // At the pace and ease a layout's panes move at, not a panel's.
+                m_workAreaFollow->duration = std::max(1, motion(220));
+                m_workAreaFollow->curve = QEasingCurve::OutCubic;
+                m_workAreaStep.start();
+                stepWorkAreaFollow();
+            }
+        }
+        if (!grows || !m_workAreaFollow) {
+            QScopedValueRollback<bool> applying(m_applyingWindowState, true);
+            client->moveResize(KWin::RectF(target));
+        }
         KWin::effects->addRepaintFull();
         qInfo() << "Kadunce Active source settle" << logNameOf(window)
-                << "target" << target << "remaining" << m_activeSettleRemaining;
+                << "target" << target << "remaining" << m_activeSettleRemaining
+                << (grows && m_workAreaFollow ? "grown into it" : "at once");
     });
 }
 
@@ -698,9 +723,9 @@ bool CardStageController::enterActive()
     KWin::workspace()->raiseWindow(client);
     const QPointer<KWin::EffectWindow> keep = std::exchange(m_focusAfterActive, nullptr);
     if (keep && !keep->isDeleted() && keep->window() && !keep->isMinimized())
-        KWin::workspace()->activateWindow(keep->window(), true);
+        focusShownWindow(keep->window());
     else
-        KWin::workspace()->activateWindow(client, true);
+        focusShownWindow(client);
     qInfo() << "Kadunce" << Revision
             << "entered interactive Active with" << logNameOf(effectWindow);
     return true;
@@ -1161,7 +1186,7 @@ bool CardStageController::admitTransferredWindowToTablet(
     if (!m_active) {
         KWin::workspace()->raiseWindow(client);
         if (!valid()) return true;
-        KWin::workspace()->activateWindow(client, true);
+        focusShownWindow(client);
         return true;
     }
     // Reuse the same centered insertion and settling sequence as app launches.
@@ -1402,7 +1427,11 @@ void CardStageController::handleWindowClosed(KWin::EffectWindow *window)
     forgetManagedRestore(window);
     const bool removed = m_workspace.removeAt(closedIndex);
     if (m_workspace.windows().isEmpty()) {
+        // Closed from Spread, the last card leaves Spread open and empty; closed
+        // as the Active card, it leaves the bare desktop.
+        const bool stayInSpread = m_presentation == CardPresentation::Spread && !m_launcherGuestActive;
         release();
+        if (stayInSpread) openEmptySpread("its last card closed");
         return;
     }
     if (!removed) {
@@ -1582,7 +1611,7 @@ void CardStageController::handleActiveGeometryChanged(
             if (display && m_host->holdsOwnCardsForCardStage(display)
                 && (m_host->moveCardToDisplayForCardStage(moved, display)
                     || giveCardToDisplay(moved, display))) {
-                KWin::effects->activateWindow(moved);
+                focusShownWindow(moved->window());
                 return;
             }
             (void)releaseCard(moved, false);

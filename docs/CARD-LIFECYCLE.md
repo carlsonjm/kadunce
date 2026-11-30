@@ -147,6 +147,9 @@ shown on top of live panes (§5, Arrivals).
 Spread shows every card, every Stack, and each pane of the display's layout as a
 card of its own. While Spread is open a new window becomes its selected entry.
 
+With nothing open, Spread still opens, empty, as closing the last card from it
+leaves it. It ends as any Spread does, or with a press off the panels.
+
 Spread has one order. Its entries are cards, Stacks and the cards of the
 layout's panes, which stand side by side in the layout's order, left to right,
 until you move one. Moving along the row stops at its two ends. Which entry is

@@ -39,21 +39,26 @@ WorkspacePresentation Effect::presentationForInput() const
         : WorkspacePresentation::Active;
 }
 
-void Effect::settleChosenCardForInput()
+void Effect::settleChosenCardForInput(const QPointF &position)
 {
     if (m_cardStage->finishGrowToActive()) observeCardOwnership();
-    // A press on a display whose Spread holds no card ends that Spread on the
-    // next turn, never inside the input filter's own callback.
-    if (m_cardStage->emptySpread()) {
-        onThisStageLater(0, [this] {
-            KWin::LogicalOutput *output = tabletOutput();
-            const bool layout = output && m_desktopStage->hasSessionOnOutput(output->name());
-            if (m_cardStage->leaveEmptySpread(layout)) {
-                observeCardOwnership();
-                Q_EMIT workspaceContextChanged();
-            }
-        });
+    // A press away from the panels on a display whose Spread holds no card
+    // ends that Spread on the next turn, never inside the input filter's own
+    // callback. The dock and the bar are Spread's own, so a press there keeps it.
+    if (m_cardStage->emptySpread() && !isPanelPoint(position)) {
+        onThisStageLater(0, [this] { leaveEmptySpreadNow(); });
     }
+}
+
+bool Effect::leaveEmptySpreadNow()
+{
+    if (!m_cardStage->emptySpread()) return false;
+    KWin::LogicalOutput *output = tabletOutput();
+    const bool layout = output && m_desktopStage->hasSessionOnOutput(output->name());
+    if (!m_cardStage->leaveEmptySpread(layout)) return false;
+    observeCardOwnership();
+    Q_EMIT workspaceContextChanged();
+    return true;
 }
 
 WorkspaceInputGeometry Effect::geometryForInput() const

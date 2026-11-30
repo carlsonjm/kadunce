@@ -306,7 +306,7 @@ Effect::Effect()
     connect(&m_leavingKeysLimit, &QTimer::timeout, this, &Effect::releaseLeavingKeys);
     m_currentSession = sessionFor(KWin::effects->currentDesktop());
     scopeTo(m_currentSession);
-    loadNamedDesktops();
+    loadNamedDesktops(); watchDesktopNames();
     {
         const KConfigGroup spread = KSharedConfig::openConfig(QStringLiteral("kaduncerc"))->group(QStringLiteral("Spread"));
         m_spreadChoice.display = spread.readEntry(QStringLiteral("Display"), QString());
@@ -1077,7 +1077,7 @@ void Effect::giveTableCornerBack()
 void Effect::showCardLine()
 {
     if (!callerMayDrive()) return;
-    if (presentationForInput() != WorkspacePresentation::Spread) {
+    if (presentationForInput() != WorkspacePresentation::Spread && !m_cardStage->emptySpread()) {
         toggle();
     }
 }
@@ -1085,7 +1085,7 @@ void Effect::showCardLine()
 void Effect::showActive()
 {
     if (!callerMayDrive()) return;
-    if (presentationForInput() == WorkspacePresentation::Spread) {
+    if (presentationForInput() == WorkspacePresentation::Spread || m_cardStage->emptySpread()) {
         toggle();
     }
 }

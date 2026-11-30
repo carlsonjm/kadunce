@@ -6,6 +6,7 @@
 // Table and the workspaces it shows, the desktop preview and named desktops.
 #include <KLocalizedString>
 #include "EffectInternal.h"
+#include "BringHere.h"
 
 namespace Kadunce
 {
@@ -15,8 +16,7 @@ namespace
 // Off unless asked for (TESTING.md § Confirming the running build): what the
 // pointer is over near a display's top edge, read on every motion there.
 Q_LOGGING_CATEGORY(KaduncePointer, "kadunce.pointer", QtWarningMsg)
-// The shape a window's border asks the pointer for. KWin 6.8 no longer
-// exposes it, and there it reads as none.
+// The shape a window's border asks the pointer for; KWin 6.8 no longer exposes it, so it reads as none.
 template<typename Window>
 QByteArray borderCursorName(Window *window)
 {
@@ -43,12 +43,6 @@ const char *tableActionName(TableAction::Kind kind)
     return "nothing";
 }
 
-// What + calls the workspace it makes until an application names it.
-QString newWorkspaceName()
-{
-    return i18nc("@label a workspace Table made empty, before an application names it", "New");
-}
-
 // A saved Layout's line under its name on its card under +.
 QString layoutWindowsLine(int windows)
 {
@@ -63,13 +57,6 @@ QString appIconName(const QString &app)
     return service ? service->icon() : QString();
 }
 
-// KDE names a desktop it makes "Desktop N", and + calls one New. Table treats
-// either as no name yet: an application opened there names it.
-bool unnamedDesktop(const QString &name)
-{
-    static const QRegularExpression kdeDefault(QStringLiteral("^Desktop \\d+$"));
-    return name.trimmed().isEmpty() || kdeDefault.match(name).hasMatch() || name == newWorkspaceName();
-}
 }
 
 void Effect::handleDesktopChanged(KWin::VirtualDesktop *previous, KWin::VirtualDesktop *current)
@@ -154,6 +141,7 @@ void Effect::handleWindowDesktopsChanged(KWin::EffectWindow *window)
 {
     if (!window || window->isDeleted()) return;
     DesktopSession *holder = sessionHolding(window);
+    if (holder && bringHereInstead(window, holder->desktop, applicationIdentity(window))) return;
     // A window a workspace holds that stands on a second one too: named, so
     // whatever put it there is found (it was KDE's own key on a pane).
     if (holder && !window->isOnAllDesktops() && window->desktops().size() > 1)
@@ -485,7 +473,7 @@ void Effect::readTableWorkspaces()
         if (!workspace.desktop || workspace.name.isEmpty() || workspace.named
             || workspace.name == workspace.desktop->name()
             || !unnamedDesktop(workspace.desktop->name())) continue;
-        workspace.desktop->setName(workspace.name);
+        nameAfterApplication(workspace.desktop, workspace.name);
         renamed = true;
     }
     if (renamed) KWin::VirtualDesktopManager::self()->save();
@@ -518,8 +506,7 @@ void Effect::relayoutTable()
     // A name cleared while it is typed offers to remove the workspace; KDE
     // keeps at least one.
     const bool removable = m_tableRenaming >= 0 && m_tableRenameText.trimmed().isEmpty() && manager->count() > 1;
-    // With saved Layouts, + hangs the empty workspace it makes and each
-    // Layout as cards; with none it makes the workspace at once.
+    // With saved Layouts, + hangs a new empty workspace and each Layout as cards; with none it makes one at once.
     QList<TableCardContent> plusCards;
     const QList<TableSavedLayout> layouts = m_tableLayouts ? m_tableLayouts->layouts() : QList<TableSavedLayout>();
     if (plus && !layouts.isEmpty()) {
@@ -527,7 +514,7 @@ void Effect::relayoutTable()
         for (const TableSavedLayout &layout : layouts) plusCards.append({layout.name, layoutWindowsLine(layout.windows), 0});
     }
     m_tableLayout = layoutTable(tableDisplay().size(), tabs, cards, m_table.carrying() ? i18n("New") : QString(),
-        i18n("Empty, right click to name it"),
+        tableEmptyHint(),
         TableMetrics{&TablePresenter::measure}, plus, removable ? i18n("Remove workspace") : QString(), plusCards);
     QList<double> tabCentres;
     for (const QRectF &tab : std::as_const(m_tableLayout.tabs)) tabCentres.append(tab.center().x());
@@ -720,8 +707,7 @@ void Effect::refreshTable()
             model[QStringLiteral("empty")] = QVariantMap{
                 {QStringLiteral("visible"), true}, {QStringLiteral("x"), empty.x()}, {QStringLiteral("y"), empty.y()},
                 {QStringLiteral("width"), empty.width()}, {QStringLiteral("height"), empty.height()},
-                {QStringLiteral("text"), m_tableWorkspaces[tray].named ? i18n("Empty. Named, so it stays.")
-                                                                         : i18n("Empty, right click to name it")},
+                {QStringLiteral("text"), m_tableWorkspaces[tray].named ? i18n("Empty. Named, so it stays.") : tableEmptyHint()},
             };
         }
     }
@@ -819,11 +805,15 @@ void Effect::refreshTable()
     syncSpokenLine();
 }
 
+QString Effect::tableEmptyHint() const { // by what reached Table last: a finger holds, a pointer right-clicks
+    return m_tablePressTouch ? i18n("Empty, hold its tab to name it") : i18n("Empty, right click to name it"); }
+
 void Effect::openTable(bool sticky, KWin::LogicalOutput *output)
 {
     if (m_table.isOpen()) return;
     m_tableOutput = output ? output : tabletOutput();
     if (!m_tableOutput) return;
+    m_tablePressTouch = false; // a finger's pull says so after this
     // Nothing begun elsewhere may still be in hand.
     if (m_carryRuntime) m_carryRuntime->cancel();
     readTableWorkspaces();
@@ -909,10 +899,9 @@ bool Effect::aboveActiveCardForInput(const QPointF &position) const
 
 void Effect::beginTableFromInput(const QPointF &position)
 {
-    // Table comes down where it is pulled, so the finger stays on its tabs:
-    // from a touchscreen's own top edge, on that touchscreen's display.
+    // Table comes down where the finger pulls it, on that touchscreen's display.
     openTable(false, KWin::effects->screenAt(position.toPoint()));
-    m_tableStrokeFrom = position;
+    m_tablePressTouch = true; m_tableStrokeFrom = position;
 }
 
 void Effect::pressTableFromInput(const QPointF &position, bool touch)
@@ -1269,6 +1258,9 @@ void Effect::moveTableCard(int workspace, int card, KWin::VirtualDesktop *destin
     if (moved.stacked > 0) m_pendingDecks[destination->id()].append(moved.windows);
     for (const auto &window : moved.windows)
         if (window && !window->isDeleted()) KWin::effects->windowToDesktops(window, {destination});
+    // Shown there by that workspace's rule, as a card sent by the keys is: a layout takes it in.
+    if (KWin::EffectWindow *face = moved.windows.value(0); face && destination != KWin::effects->currentDesktop())
+        (m_sentAhead[destination->id()].removeAll(face), m_sentAhead[destination->id()].append(face));
     landTableCard(destination, moved.windows.value(0));
 }
 
@@ -1555,6 +1547,7 @@ void Effect::applyTableAction(const TableAction &action)
         }
         // Table's own workspace dissolves as any left one does, and its
         // application's name is not one the person gave.
+        nameAfterApplication(created, application);
         if (m_namedDesktops.removeAll(created->id()) > 0) saveNamedDesktops();
         m_unenteredDesktops.remove(created->id());
         moveTableCard(action.workspace, action.card, created, action.member);

@@ -65,6 +65,7 @@ scenes=(
     sleeping-pane-runtime tablet
     settle-runtime tablet
     stack-runtime tablet
+    empty-spread-runtime tablet
     keyboard-runtime tablet
     keyboard-dock-runtime tablet
     keyboard-roll-runtime tablet

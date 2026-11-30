@@ -83,6 +83,11 @@ int main(int argc, char **argv)
         second[QStringLiteral("armed")] = true;
         cards[1] = second;
         armed[QStringLiteral("cards")] = cards;
+        // A workspace added while the row is up joins it without a word.
+        QVariantList tabs = model.value(QStringLiteral("tabs")).toList();
+        tabs.append(piece(150, 20, 100, 32, {{QStringLiteral("number"), 2}, {QStringLiteral("name"), QStringLiteral("New")}}));
+        armed[QStringLiteral("tabs")] = tabs;
+        armed[QStringLiteral("plus")] = piece(260, 20, 32, 32);
         table->setProperty("model", armed);
     });
     QTimer::singleShot(800, &app, &QCoreApplication::quit);

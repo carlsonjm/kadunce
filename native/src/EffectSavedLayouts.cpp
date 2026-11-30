@@ -8,6 +8,7 @@
 // arranging a desk from groups as the requester launches what is not running
 // (SavedLayout.h, docs/REQUESTS.md § Saved layouts).
 #include "EffectInternal.h"
+#include "NewWindowApps.h"
 
 #include <QDBusArgument>
 #include <QTimer>
@@ -188,17 +189,21 @@ QVariantMap Effect::arrangeLayout(const QString &requestToken, const QList<QVari
     for (auto it = stack.crbegin(); it != stack.crend(); ++it) {
         KWin::EffectWindow *window = *it;
         if (!window || window->isDeleted() || window->isMinimized()) continue;
-        // An app open on another workspace is brought over, not launched:
-        // one that keeps a single window would only raise it where it is.
+        // An app that keeps a single window and is open on another workspace
+        // is brought over, not launched: launched, it would only raise that
+        // window where it is. One that offers New window, a terminal or a
+        // browser, opens a fresh one, leaving the other workspace's alone.
         const QString app = layoutAppIdentity(window, true);
-        if (!app.isEmpty()) open.append({app, windowIdentity(window)});
+        if (!app.isEmpty() && (window->isOnCurrentDesktop() || !offersNewWindow(app)))
+            open.append({app, windowIdentity(window)});
     }
     // A minimized window still stands for its app, after every one shown.
     for (auto it = stack.crbegin(); it != stack.crend(); ++it) {
         KWin::EffectWindow *window = *it;
         if (!window || window->isDeleted() || !window->isMinimized()) continue;
         const QString app = layoutAppIdentity(window, true);
-        if (!app.isEmpty()) open.append({app, windowIdentity(window)});
+        if (!app.isEmpty() && (window->isOnCurrentDesktop() || !offersNewWindow(app)))
+            open.append({app, windowIdentity(window)});
     }
     const auto plan = SavedLayouts::planArrangement(groups, open);
     KWin::VirtualDesktop *desktop = KWin::effects->currentDesktop();
@@ -252,6 +257,10 @@ bool Effect::claimLayoutWindow(KWin::EffectWindow *window)
     KWin::LogicalOutput *output = screenNamed(displayOfGroup(m_layoutRun, slot ? slot->group : -1, m_layoutOutput));
     if (output && window->window() && window->screen() != output) window->window()->sendToOutput(output);
     qInfo() << "Kadunce" << Revision << "layout sent" << logNameOf(window) << "to" << (window->screen() ? window->screen()->name() : QString());
+    // On a workspace left before it opened, nothing there admits it as a card:
+    // standing on that workspace and display is its place, and the workspace
+    // takes it as a card when it is next shown.
+    if (desktop && desktop != KWin::effects->currentDesktop()) (void)m_layoutRun->admitted(id);
     return true;
 }
 
@@ -301,8 +310,13 @@ void Effect::settleLayout()
             // windows, and then as a placement request's window to the
             // middle of the display, which makes it a card there.
             m_layoutSent.insert(slot.windowId);
-            if (!window->isOnDesktop(desktop) || window->isOnAllDesktops())
+            if (!window->isOnDesktop(desktop) || window->isOnAllDesktops()) {
+                const qsizetype before = window->desktops().size();
                 KWin::effects->windowToDesktops(window, {desktop});
+                // Traced: a window already open was left on two workspaces.
+                qInfo() << "Kadunce" << Revision << "layout moved" << logNameOf(window) << "to its workspace:"
+                        << before << "workspaces before," << window->desktops().size() << "after";
+            }
             if (window->isMinimized() && window->window()) window->window()->setMinimized(false);
             // Held as a pane or a card on another display, as a window that
             // opens where its app last was is taken there before it can move,
@@ -328,7 +342,9 @@ void Effect::settleLayout()
                 const QRectF area(output->geometry());
                 const QPointF point = area.center();
                 const PlacementAim aim = placementAim({{output->name(), area, ownsCards}}, point);
-                if (aim.kind != PlacementAimKind::None) (void)placeWindow(window, aim, point);
+                if (aim.kind != PlacementAimKind::None && !placeWindow(window, aim, point))
+                    qInfo() << "Kadunce" << Revision << "layout could not place" << logNameOf(window) << "on"
+                            << output->name() << "from" << (window->screen() ? window->screen()->name() : QString());
             } else if (window->window() && window->screen() != output) {
                 window->window()->sendToOutput(output);
             }

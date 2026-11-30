@@ -220,6 +220,10 @@ public:
     [[nodiscard]] bool canOwnCards(const KWin::LogicalOutput *output) const;
     [[nodiscard]] bool ownsDisplay(const KWin::LogicalOutput *output) const;
     [[nodiscard]] const SpreadModel &model() const;
+    // The card Spread's row is on its way to, which the context line names:
+    // the one a flick chose as it was let go, or the one nearest the finger,
+    // else the card in the middle.
+    [[nodiscard]] int rowHeadingId() const;
     [[nodiscard]] CardWorkspaceSnapshot workspaceSnapshot() const;
     [[nodiscard]] const QList<QPointer<KWin::EffectWindow>> &liveCards() const;
     [[nodiscard]] KWin::EffectWindow *selectedWindow() const;
@@ -664,6 +668,9 @@ public:
     void stopBehindLayoutIfEmpty();
     // Active, showing Spread, and holding no card nor guest: nothing to choose.
     [[nodiscard]] bool emptySpread() const;
+    // Opens Spread on a display holding no card, so the panels and Search that
+    // come with Spread are there with nothing open.
+    void openEmptySpread(const char *why);
     // Leaves such a Spread for the layout its display shows, else stops.
     bool leaveEmptySpread(bool layoutShown);
     // The display's Bento layout ended, so this stage cannot still be

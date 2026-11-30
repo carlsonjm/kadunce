@@ -234,7 +234,7 @@ void CardStageController::showDesktop()
         return !w || w->isDeleted() || liveCardIndex(w) >= 0;
     });
     if (!m_returnedToDesktop.isEmpty() && m_returnedToDesktop.last()->window())
-        KWin::workspace()->activateWindow(m_returnedToDesktop.last()->window(), true);
+        focusShownWindow(m_returnedToDesktop.last()->window());
     holdCardsAside();
     KWin::effects->addRepaintFull();
     qInfo() << "Kadunce" << Revision << "showed the desktop, with" << m_aside.size() << "cards aside";
@@ -278,7 +278,7 @@ bool CardStageController::releaseNativeCarryToDesktop(const PreparedCarrySource 
     // so KWin never has a hidden window to hand the focus on from.
     if (applyNativePlacement(client.data(), target.data(), geometry, valid)) {
         KWin::workspace()->raiseWindow(client);
-        if (valid()) KWin::workspace()->activateWindow(client, true);
+        if (valid()) focusShownWindow(client);
     }
     if (m_active && leaving) returnWindowToDesktop(leaving);
     m_host->setPagingShortcutsForCardStage(m_active && m_presentation != CardPresentation::Desktop);

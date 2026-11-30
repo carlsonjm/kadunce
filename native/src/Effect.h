@@ -193,7 +193,7 @@ private Q_SLOTS:
     // Search floating, as Tettegouche says it is shown or hidden.
     void floatingLauncherShown(bool shown);
     [[nodiscard]] KWin::LogicalOutput *externalDesktopOutput() const;
-    bool pairActiveCardIntoBento(KWin::LogicalOutput *output);
+    bool pairActiveCardIntoBento(KWin::LogicalOutput *output); [[nodiscard]] bool wantsTheLargerPane(KWin::EffectWindow *window, KWin::EffectWindow *than) const; [[nodiscard]] std::optional<double> lastShareOf(KWin::EffectWindow *window, KWin::LogicalOutput *output) const;
     bool pairActiveCardIntoBento(KWin::LogicalOutput *output, BentoSidePlacement side, bool walkLeft);
 
 public Q_SLOTS:
@@ -210,7 +210,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString workspaceContext() const;
     Q_SCRIPTABLE QString nativeCarryState() const;
     Q_SCRIPTABLE QStringList nativeMoveTrace() const { return m_nativeMoveTrace; }
-    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId);
+    Q_SCRIPTABLE bool activateApplicationWindow(const QString &windowId); Q_SCRIPTABLE bool carryOpenedWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); Q_SCRIPTABLE bool carryActiveWindow(const QString &token, uint pid, const QString &appId, double grabX, double grabY); // a tab torn off by the mouse (EffectTouchCarry.cpp)
     // TETTEGOUCHE-CONTEXT.md § Stack requests: a Stack's card comes to its
     // front in place, as Meta+Tab steps it there, the ring's order kept; and
     // the card in front leaves its Stack, as Meta+Shift+Down takes it out.
@@ -367,7 +367,7 @@ private:
         KeptPicture picture;
         QSizeF bufferAtCapture;
         std::function<void()> resize;
-        int drawnSince = 0; QElapsedTimer fade;
+        int drawnSince = 0; QElapsedTimer fade, firstDrawn;
         QMetaObject::Connection damaged;
     };
     std::map<KWin::EffectWindow *, HeldPicture> m_heldPictures;
@@ -473,11 +473,11 @@ private:
     bool nothingHoldsTheMove() const;
     // A window opened under a finger still pulling follows it (EffectTouchCarry.cpp).
     bool carryOpenedUnderFinger(KWin::EffectWindow *window, const std::function<void()> &admit, qint64 openedAt);
-    void admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit);
+    void admitWithoutCarry(KWin::EffectWindow *window, const std::function<void()> &admit); bool carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, qint32 contact, QPointF point, const std::function<void()> &admit, std::optional<QPointF> grab = std::nullopt);
     void touchCarryLifted(qint32 id);
     void watchTouchCarry();
-    bool pairCarriedWithSource(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift);
-    struct { QPointer<KWin::EffectWindow> window, passed, source; qint32 contact = -1; std::function<void()> admit; } m_touchCarry;
+    bool pairCarriedWithSource(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift); bool settlePulledOut(KWin::EffectWindow *window, KWin::EffectWindow *source, QPointF lift);
+    struct { QPointer<KWin::EffectWindow> window, passed, source; qint32 contact = -1; std::function<void()> admit; } m_touchCarry; struct { QString token, app; uint pid = 0; QPointF grab; qint64 at = 0; QPointer<KWin::EffectWindow> source; } m_carryAsk; bool carryAskedFor(KWin::EffectWindow *window, const std::function<void()> &admit);
     void clearBentoMotions();
     // CARD-LIFECYCLE.md §8: a pane that yields to an arrival fades where it
     // stood while the arrival takes its place, rather than vanishing.
@@ -769,8 +769,8 @@ private:
     // shown. Leaving is what dissolves a workspace, so one never entered
     // waits: a script or another tool that makes a desktop and then sends a window to it finds it still there.
     QSet<QString> m_unenteredDesktops;
-    void loadNamedDesktops();
-    void saveNamedDesktops();
+    void loadNamedDesktops(); void saveNamedDesktops(); void watchDesktopNames(); // names given outside Table too (EffectNames.cpp)
+    QHash<QString, QString> m_applicationNamedDesktops; void adoptGivenName(KWin::VirtualDesktop *desktop, bool starting); void nameAfterApplication(KWin::VirtualDesktop *desktop, const QString &name);
     // The tab being renamed, what has been typed into it, and whether a press landed while it was.
     int m_tableRenaming = -1;
     QString m_tableRenameText;
@@ -781,7 +781,7 @@ private:
     QPointer<KWin::SurfaceInterface> m_tableTextFocus;
     // A menu bar's press held still becomes a rename.
     QTimer m_tableHold;
-    bool m_tablePressTouch = false;
+    bool m_tablePressTouch = false; [[nodiscard]] QString tableEmptyHint() const;
     // Stacks carried by Table to a desktop, front to back, by desktop id: cards when it is next shown, restacked.
     QHash<QString, QList<QList<QPointer<KWin::EffectWindow>>>> m_pendingDecks;
     QHash<QString, QList<QPointer<KWin::EffectWindow>>> m_sentAhead; // sent by the keys, shown on entering
@@ -840,7 +840,7 @@ private:
     qint64 m_sessionStartedMs = 0;
     [[nodiscard]] const Memory::RememberedWindow *rememberedAtSignOut(const KWin::EffectWindow *window) const;
     bool holdForSignIn(KWin::EffectWindow *window, const std::function<void()> &admit);
-    void settleSignIn(); [[nodiscard]] bool signInStillExpected() const;
+    void settleSignIn(); [[nodiscard]] bool signInStillExpected() const; void restoreSignInPair(const QList<SignInHeld> &held); void placeSignInPane(QList<Memory::ReadyPlacement> pair, int index);
     void completeBringBackForWindow(KWin::EffectWindow *window);
     void placeBroughtBack(QList<Memory::ReadyPlacement> ready);
     void finishBringBackIfDone();
@@ -1013,7 +1013,7 @@ private:
     void teachNaturalWidth(const KWin::EffectWindow *window, const KWin::LogicalOutput *output,
                            double share);
     mutable QHash<QString, AppKind> m_appKinds;
-    mutable QHash<QString, double> m_naturalWidths;
+    mutable QHash<QString, double> m_naturalWidths; QHash<QString, QPair<QString, double>> m_pairSplits; [[nodiscard]] static QString pairKey(const QString &a, const QString &b); // the last split of each pair Meta+B ended
     mutable bool m_naturalWidthsRead = false;
     // CARD-LIFECYCLE.md §2, A card that sizes itself (SizesItself.h).
     [[nodiscard]] bool sizesItselfForCardStage(const KWin::EffectWindow *window) const override;
@@ -1101,7 +1101,7 @@ private:
     void holdOverviewOff();
     void followTableGesture(qreal progress, KWin::LogicalOutput *output);
     [[nodiscard]] WorkspacePresentation presentationForInput() const override;
-    void settleChosenCardForInput() override;
+    void settleChosenCardForInput(const QPointF &position) override; bool leaveEmptySpreadNow();
     [[nodiscard]] WorkspaceInputGeometry geometryForInput() const override;
     [[nodiscard]] bool cardGrabActiveForInput() const override;
     [[nodiscard]] bool nativeWindowInteractionForInput() const override;
@@ -1827,7 +1827,7 @@ private:
     void grabPaneClosing(KWin::EffectWindow *window); [[nodiscard]] bool closesAsOnlyCard(const KWin::EffectWindow *window) const;
     void holdLeavingPane(KWin::EffectWindow *window, KWin::LogicalOutput *output);
     [[nodiscard]] std::optional<double> paneLeaverOpacity(const KWin::EffectWindow *window) const;
-    void settlePaneLeavers();
+    void settlePaneLeavers(); struct LayoutEndHold { QPointer<KWin::EffectWindow> window; QRectF rect; }; QList<LayoutEndHold> m_layoutEndHold; QElapsedTimer m_layoutEndSince; bool m_layoutEndGrew = false; [[nodiscard]] std::optional<QRectF> layoutEndRect(const KWin::EffectWindow *window) const; void settleLayoutEndHold(); [[nodiscard]] std::optional<bool> paintLayoutEndHold(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data); // the panes a layout Meta+B ended, drawn where they stood until the Active card has grown over them
     KWin::EffectWindow *m_fanApertureWindow = nullptr;
     QSizeF m_fanPaintSize;
     QPointF m_fanApertureOrigin;

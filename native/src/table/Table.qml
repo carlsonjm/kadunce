@@ -72,6 +72,19 @@ Item {
     readonly property real drift: -12 * (1 - reveal)
 
     readonly property var tabs: model.tabs || []
+    // One slot per tab, added and taken at the end, so the tabs already in
+    // the row keep their place and slide to where they now stand when a
+    // workspace is added, instead of all appearing there at once while +
+    // alone slid (the Tablet, 29 November).
+    ListModel { id: tabSlots }
+    property bool tabsShown: false
+    function fitTabSlots() {
+        while (tabSlots.count < tabs.length) tabSlots.append({ slot: tabSlots.count });
+        while (tabSlots.count > tabs.length) tabSlots.remove(tabSlots.count - 1);
+        Qt.callLater(() => { root.tabsShown = tabs.length > 0; });
+    }
+    onTabsChanged: fitTabSlots()
+    Component.onCompleted: fitTabSlots()
     readonly property var cards: model.cards || []
     readonly property real row: model.row || 44
     readonly property bool carrying: model.carrying === true
@@ -329,11 +342,19 @@ Item {
         ]
 
         Repeater {
-            model: root.tabs.length
+            model: tabSlots
             delegate: Kirigami.ShadowedRectangle {
                 id: tab
                 required property int index
                 readonly property var entry: root.tabs[index] || ({})
+                // A tab added while the row is up fades in the gap the others
+                // open for it as they slide apart.
+                opacity: 0
+                NumberAnimation on opacity {
+                    to: 1
+                    duration: root.tabsShown ? root.ms(160) : 0
+                    easing.type: Easing.InCubic
+                }
                 readonly property bool target: entry.state === "target"
                 // Its name is being typed, in place.
                 readonly property bool editing: entry.editing === true

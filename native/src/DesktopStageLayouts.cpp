@@ -1112,7 +1112,7 @@ bool DesktopStageController::applySession(Session &session, bool activateLead,
     if (activateLead && current() && lead && !lead->isDeleted() && lead->window()) {
         KWin::workspace()->raiseWindow(lead->window());
         if (!current() || !lead || lead->isDeleted() || !lead->window()) return false;
-        KWin::workspace()->activateWindow(lead->window(), true);
+        focusShownWindow(lead->window());
     }
     if (!current()) return false;
     m_host->animateBentoLayout(output, plan.windows, motionFrom, motionTo);
@@ -1637,7 +1637,7 @@ bool DesktopStageController::resumeProjectedSession(
     }
     if (focus && !focus->isDeleted() && focus->window()) {
         KWin::workspace()->raiseWindow(focus->window());
-        KWin::workspace()->activateWindow(focus->window(), true);
+        focusShownWindow(focus->window());
     }
     KWin::effects->addRepaintFull();
     return true;
