@@ -143,6 +143,10 @@ CardStageController::CardStageController(CardStageHost *host)
             || !m_activeRestore.valid || !window || window->isDeleted()
             || !window->window() || !tablet || m_activeSettleRemaining <= 0
             || m_workAreaStep.isActive()) return;
+        // Still growing into its place, or held there for its client's
+        // answer: a second settle would start the growth again from where it
+        // is drawn, and ask its client a second time mid-way.
+        if (workAreaFollowRect(window)) return;
         auto *client = window->window();
         if (client->isInteractiveMove() || client->isInteractiveResize()
             || client->isFullScreen() || client->maximizeMode() != KWin::MaximizeRestore

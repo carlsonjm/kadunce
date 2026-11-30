@@ -367,7 +367,7 @@ private:
         KeptPicture picture;
         QSizeF bufferAtCapture;
         std::function<void()> resize;
-        int drawnSince = 0; QElapsedTimer fade;
+        int drawnSince = 0; QElapsedTimer fade, firstDrawn;
         QMetaObject::Connection damaged;
     };
     std::map<KWin::EffectWindow *, HeldPicture> m_heldPictures;
@@ -1827,7 +1827,7 @@ private:
     void grabPaneClosing(KWin::EffectWindow *window); [[nodiscard]] bool closesAsOnlyCard(const KWin::EffectWindow *window) const;
     void holdLeavingPane(KWin::EffectWindow *window, KWin::LogicalOutput *output);
     [[nodiscard]] std::optional<double> paneLeaverOpacity(const KWin::EffectWindow *window) const;
-    void settlePaneLeavers();
+    void settlePaneLeavers(); struct LayoutEndHold { QPointer<KWin::EffectWindow> window; QRectF rect; }; QList<LayoutEndHold> m_layoutEndHold; QElapsedTimer m_layoutEndSince; bool m_layoutEndGrew = false; [[nodiscard]] std::optional<QRectF> layoutEndRect(const KWin::EffectWindow *window) const; void settleLayoutEndHold(); [[nodiscard]] std::optional<bool> paintLayoutEndHold(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data); // the panes a layout Meta+B ended, drawn where they stood until the Active card has grown over them
     KWin::EffectWindow *m_fanApertureWindow = nullptr;
     QSizeF m_fanPaintSize;
     QPointF m_fanApertureOrigin;

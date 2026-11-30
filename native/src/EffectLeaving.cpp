@@ -72,4 +72,54 @@ void Effect::settlePaneLeavers()
     if (!m_paneLeavers.empty()) KWin::effects->addRepaintFull();
 }
 
+
+std::optional<QRectF> Effect::layoutEndRect(const KWin::EffectWindow *window) const
+{
+    if (m_layoutEndHold.isEmpty() || !window || window->isDeleted() || m_desktopStage->managesWindow(const_cast<KWin::EffectWindow *>(window)))
+        return std::nullopt;
+    // The card in use is drawn as it grows, from the moment it is the one.
+    if (m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Active
+        && m_cardStage->activeCardIdentity() == window) return std::nullopt;
+    for (const auto &held : m_layoutEndHold)
+        if (held.window == window) return held.rect;
+    return std::nullopt;
+}
+
+void Effect::settleLayoutEndHold()
+{
+    if (m_layoutEndHold.isEmpty()) return;
+    // Held until the card in use has grown over them and its app answered,
+    // or, should it not grow, a moment; never longer than a second.
+    constexpr qint64 Ungrown = 150, Longest = 900;
+    KWin::EffectWindow *front = m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Active
+        ? m_cardStage->activeCardIdentity() : nullptr;
+    const bool growing = front && m_cardStage->workAreaFollowRect(front);
+    if (growing) m_layoutEndGrew = true;
+    const qint64 since = m_layoutEndSince.elapsed();
+    if ((m_layoutEndGrew && !growing) || (!m_layoutEndGrew && since > Ungrown) || since > Longest) {
+        qInfo() << "Kadunce" << Revision << "let go of the" << m_layoutEndHold.size()
+                << "panes the layout left after" << since << "ms," << (m_layoutEndGrew ? "grown over" : "not grown over");
+        m_layoutEndHold.clear();
+    }
+    KWin::effects->addRepaintFull();
+}
+
+std::optional<bool> Effect::paintLayoutEndHold(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
+    KWin::EffectWindow *window, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data)
+{
+    // §11, Every display: a pane of a layout Meta+B ended stands where it
+    // stood, at the size it was drawn, until the card in use has grown over
+    // it; what its app draws at a new size meanwhile is cut to that place.
+    const auto stood = layoutEndRect(window);
+    if (!stood) return std::nullopt;
+    const QRectF frame(window->frameGeometry());
+    data.setXScale(1.0);
+    data.setYScale(1.0);
+    data.setXTranslation(stood->x() - frame.x());
+    data.setYTranslation(stood->y() - frame.y());
+    const auto clip = deviceRegion & KWin::Region(viewport.mapToDeviceCoordinatesAligned(KWin::RectF(*stood)));
+    return painted([&] { return KWin::effects->paintWindow(renderTarget, viewport, window,
+        mask | PAINT_WINDOW_TRANSFORMED, clip, data); });
+}
+
 } // namespace Kadunce

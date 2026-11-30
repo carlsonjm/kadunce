@@ -95,6 +95,10 @@ namespace
 // The longest a resized card keeps its earlier picture, should its app be
 // slow to draw at the new size.
 constexpr int HeldPictureLimitMs = 300;
+// The card in use keeps its earlier picture at least this long after its app
+// first draws at the new size: an app's first frames there can be laid out
+// only in part, the rest of the window dark.
+constexpr qint64 KeptPictureSettleMs = 160;
 }
 
 bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
@@ -107,7 +111,9 @@ bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
     held.damaged = connect(window, &KWin::EffectWindow::windowDamaged, this, [this](KWin::EffectWindow *damaged) {
         const auto it = m_heldPictures.find(damaged);
         if (it == m_heldPictures.end() || it->second.resize || !it->second.picture.taken()) return;
-        if (QSizeF(damaged->bufferGeometry().size()) != it->second.bufferAtCapture) ++it->second.drawnSince;
+        if (QSizeF(damaged->bufferGeometry().size()) == it->second.bufferAtCapture) return;
+        if (!it->second.firstDrawn.isValid()) it->second.firstDrawn.start();
+        ++it->second.drawnSince;
     });
     KWin::effects->addRepaintFull();
     // Whatever the paints do, the card is resized and its picture let go.
@@ -118,8 +124,15 @@ bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
         if (it == m_heldPictures.end()) return;
         // The card in use never loses it in one frame: it fades from here.
         if (!it->second.resize && it->second.picture.taken() && m_cardStage->followedWorkArea(guard.data())) {
-            if (!it->second.fade.isValid()) it->second.fade.start();
-            KWin::effects->addRepaintFull();
+            // Not before its app has drawn at the new size for a moment, or,
+            // drawing nothing yet, a moment more.
+            const auto &first = it->second.firstDrawn;
+            const qint64 wait = first.isValid() ? std::max<qint64>(0, KeptPictureSettleMs - first.elapsed()) : KeptPictureSettleMs;
+            QTimer::singleShot(int(wait), this, [this, guard] {
+                const auto kept = guard ? m_heldPictures.find(guard.data()) : m_heldPictures.end();
+                if (kept != m_heldPictures.end() && !kept->second.fade.isValid()) kept->second.fade.start();
+                KWin::effects->addRepaintFull();
+            });
             return;
         }
         auto resize = std::move(it->second.resize);
@@ -150,7 +163,10 @@ double Effect::heldPictureShare(KWin::EffectWindow *window)
     auto &kept = held->second;
     if (!kept.fade.isValid()) {
         if (kept.resize || kept.drawnSince < 2) return 1.0;
-        if (m_cardStage->followedWorkArea(window)) kept.fade.start();
+        if (m_cardStage->followedWorkArea(window)) {
+            if (kept.firstDrawn.isValid() && kept.firstDrawn.elapsed() < KeptPictureSettleMs) return 1.0;
+            kept.fade.start();
+        }
     }
     const double left = kept.fade.isValid() ? 1.0 - double(kept.fade.elapsed()) / KeptPictureFadeMs : 0.0;
     if (left > 0.0) return std::min(left, 0.999);
@@ -628,6 +644,18 @@ void Effect::toggleBento()
             qInfo() << "Kadunce" << Revision << "keeps the split of" << logNameOf(left) << share << "beside"
                     << logNameOf(right) << "for the key to pair them again";
         }
+    }
+    // Its panes are drawn where they stood until the card in use has grown
+    // over them: left to the cards, each was undrawn from the layout's end,
+    // the whole display wallpaper for a frame, and then the one in use grew
+    // over wallpaper where the others had been.
+    m_layoutEndHold.clear();
+    if (m_cardsOnEveryDisplay && m_cardStage->canOwnCards(target) && !inFront) {
+        for (const auto &pane : former)
+            if (pane && !pane->isDeleted() && pane->screen() == target)
+                m_layoutEndHold.append({pane, QRectF(pane->frameGeometry())});
+        m_layoutEndSince.start();
+        m_layoutEndGrew = false;
     }
     (void)m_desktopStage->toggleOnOutput(target->name());
     observeCardOwnership();
