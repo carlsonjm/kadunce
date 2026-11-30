@@ -235,6 +235,10 @@ void CardStageController::followWorkArea(bool now)
             settleCardsInActivePlace({window}, tablet, KWin::RectF(activePlacement(tablet)));
         }
     }
+    // A card moved with a peeking panel that is no longer the one shown
+    // goes back into its place at once.
+    if (m_peekShifted && (m_presentation != CardPresentation::Active || m_peekShifted != window))
+        endPeekShift();
     if (m_presentation != CardPresentation::Active || !m_activeRestore.valid
         || !window || window->isDeleted() || !window->window() || !tablet) return;
     auto *client = window->window();
@@ -243,6 +247,7 @@ void CardStageController::followWorkArea(bool now)
         || client->quickTileMode() != KWin::QuickTileMode{}) return;
     const KWin::Rect target = activePlacement(tablet);
     const KWin::Rect current = client->moveResizeGeometry().toRect();
+    if (peekShift(window, tablet, current, target)) return;
     if (current == target) {
         // Making way and not yet asked for the smaller size, and the room is
         // back already: it is drawn back to where it stands.
@@ -284,6 +289,81 @@ void CardStageController::followWorkArea(bool now)
     }
     qInfo() << "Kadunce Active card follows the work area" << logNameOf(window)
             << "to" << target << (m_workAreaFollow ? "drawn with the panel" : "at once");
+}
+
+bool CardStageController::peekShift(KWin::EffectWindow *window, KWin::LogicalOutput *output,
+                                    const KWin::Rect &current, const KWin::Rect &target)
+{
+    // §3: a hidden panel peeking in at the top or the bottom moves the Active
+    // card with it, at the card's own size, its far edge tucked past the
+    // display's; going, it draws the card back. Nothing in the card is laid
+    // out again, as it was when the card was made smaller and its application
+    // drew itself at the new height after the slide. Only where no panel
+    // stands at the far edge, and only for one edge alone.
+    if (!output) return false;
+    if (m_peekShifted && m_peekShifted != window) endPeekShift();
+    const bool shifted = m_peekShifted == window;
+    // Where the card stood before the panel came.
+    const QRect home = shifted ? m_peekHome : QRect(current.x(), current.y(), current.width(), current.height());
+    const QRect to(target.x(), target.y(), target.width(), target.height());
+    const QRect screen = QRectF(output->geometry()).toRect();
+    const int reach = int(std::ceil(m_settings.gutter())) + 2;
+    QRect moved;
+    bool back = false;
+    if (shifted && to == home) {
+        moved = home;
+        back = true;
+    } else if (to.width() == home.width() && to.x() == home.x()) {
+        const bool topCame = to.bottom() == home.bottom() && to.top() > home.top()
+            && screen.bottom() - home.bottom() <= reach;
+        const bool bottomCame = to.top() == home.top() && to.bottom() < home.bottom()
+            && home.top() - screen.top() <= reach;
+        if (topCame) moved = home.translated(0, to.top() - home.top());
+        else if (bottomCame) moved = home.translated(0, to.bottom() - home.bottom());
+    }
+    if (moved.isNull()) {
+        if (shifted) endPeekShift();
+        return false;
+    }
+    if (moved == QRect(current.x(), current.y(), current.width(), current.height())) return true;
+    const KWin::Rect place(moved.x(), moved.y(), moved.width(), moved.height());
+    drawWorkAreaFollow(window, place, back);
+    if (back) {
+        m_peekShifted.clear();
+        m_peekStay.stop();
+    } else {
+        if (!shifted) m_peekHome = home;
+        m_peekShifted = window;
+        m_peekStay.start();
+    }
+    if (m_workAreaFollow) {
+        m_workAreaStep.start();
+        stepWorkAreaFollow();
+    } else {
+        QScopedValueRollback<bool> applying(m_applyingWindowState, true);
+        window->window()->moveResize(KWin::RectF(place));
+    }
+    KWin::effects->addRepaintFull();
+    qInfo() << "Kadunce Active card" << logNameOf(window)
+            << (back ? "comes back with the panel leaving, to" : "moves with the panel peeking in, to")
+            << place << "at its own size";
+    return true;
+}
+
+void CardStageController::endPeekShift()
+{
+    // A panel that stayed, or a card no longer shown: it stands in the place
+    // the work area gives, made smaller for real.
+    const QPointer<KWin::EffectWindow> window = std::exchange(m_peekShifted, nullptr);
+    m_peekStay.stop();
+    auto *output = m_host->tabletOutputForCardStage();
+    if (!window || window->isDeleted() || !window->window() || !output) return;
+    if (m_workAreaFollow && m_workAreaFollow->window == window) { m_workAreaFollow.reset(); m_workAreaStep.stop(); }
+    const KWin::Rect place = activePlacement(output);
+    qInfo() << "Kadunce Active card" << logNameOf(window) << "moved with a panel now stands in its place" << place;
+    QScopedValueRollback<bool> applying(m_applyingWindowState, true);
+    window->window()->moveResize(KWin::RectF(place));
+    KWin::effects->addRepaintFull();
 }
 
 void CardStageController::drawWorkAreaFollow(KWin::EffectWindow *window, const KWin::Rect &target, bool grows)
@@ -370,11 +450,27 @@ void CardStageController::stepWorkAreaFollow()
     follow.asked = QRectF(window->frameGeometry()).size();
     follow.settled = true;
     m_workAreaStep.stop();
-    if (placed == follow.to) return;
+    if (placed == follow.to) {
+        // Already asked its new size, as a layout's end stands its cards in
+        // the Active card's place before this growth starts: not yet drawn
+        // at it, it keeps the picture it has until its app has drawn into
+        // the room it was given, or the first pictures show a dark band.
+        const QSizeF frame = QRectF(window->frameGeometry()).size();
+        if (m_active && m_presentation == CardPresentation::Active
+            && (std::abs(frame.width() - placed.width()) >= 1.0 || std::abs(frame.height() - placed.height()) >= 1.0))
+            (void)m_host->holdPictureBeforeResizeForCardStage(window, [] {});
+        return;
+    }
     // The picture it has is kept and drawn in the new one's place until the
     // application has drawn at the new size, then faded out over it: the
     // first frames at a new size can be empty or stale, and the two pictures
     // are laid out apart, so swapped in one frame they flash and jump.
+    // Moved at its own size, it keeps its picture: nothing to hold.
+    if (std::abs(placed.width() - follow.to.width()) < 1.0 && std::abs(placed.height() - follow.to.height()) < 1.0) {
+        QScopedValueRollback<bool> applying(m_applyingWindowState, true);
+        client->moveResize(KWin::RectF(follow.to));
+        return;
+    }
     const QPointer<KWin::EffectWindow> held(window);
     const auto resize = [this, held, to = KWin::RectF(follow.to)] {
         if (!held || held->isDeleted() || !held->window()) return;

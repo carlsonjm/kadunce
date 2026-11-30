@@ -77,9 +77,14 @@ std::optional<QRectF> Effect::layoutEndRect(const KWin::EffectWindow *window) co
 {
     if (m_layoutEndHold.isEmpty() || !window || window->isDeleted() || m_desktopStage->managesWindow(const_cast<KWin::EffectWindow *>(window)))
         return std::nullopt;
-    // The card in use is drawn as it grows, from the moment it is the one.
+    // The card in use stands where it stood until it keeps a picture of its
+    // own as it grows: drawn live before, it was drawn squeezed into its
+    // growth from a size its app had not drawn yet.
     if (m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Active
-        && m_cardStage->activeCardIdentity() == window) return std::nullopt;
+        && m_cardStage->activeCardIdentity() == window) {
+        const auto own = m_heldPictures.find(const_cast<KWin::EffectWindow *>(window));
+        if (own != m_heldPictures.end() && own->second.picture.taken()) return std::nullopt;
+    }
     for (const auto &held : m_layoutEndHold)
         if (held.window == window) return held.rect;
     return std::nullopt;
@@ -87,13 +92,24 @@ std::optional<QRectF> Effect::layoutEndRect(const KWin::EffectWindow *window) co
 
 void Effect::settleLayoutEndHold()
 {
-    if (m_layoutEndHold.isEmpty()) return;
+    if (m_layoutEndHold.isEmpty() || m_layoutEndThen) return;
     // Held until the card in use has grown over them and its app answered,
     // or, should it not grow, a moment; never longer than a second.
     constexpr qint64 Ungrown = 150, Longest = 900;
     KWin::EffectWindow *front = m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Active
         ? m_cardStage->activeCardIdentity() : nullptr;
-    const bool growing = front && m_cardStage->workAreaFollowRect(front);
+    // Growing lasts while it is drawn from the picture it had, until its app
+    // has drawn into its new room: let go before, the panes it had not yet
+    // covered showed wallpaper, or a flat band where its app had not drawn.
+    const bool growing = front && (m_cardStage->workAreaFollowRect(front) || m_heldPictures.count(front));
+    // The card in use, once it keeps a picture of its own, is drawn from that
+    // and never again from where it stood: let go of its own picture, it
+    // showed the pair again for some frames.
+    if (front) {
+        const auto own = m_heldPictures.find(front);
+        if (own != m_heldPictures.end() && own->second.picture.taken())
+            m_layoutEndHold.removeIf([front](const LayoutEndHold &held) { return held.window == front; });
+    }
     if (growing) m_layoutEndGrew = true;
     const qint64 since = m_layoutEndSince.elapsed();
     if ((m_layoutEndGrew && !growing) || (!m_layoutEndGrew && since > Ungrown) || since > Longest) {
@@ -118,6 +134,10 @@ std::optional<bool> Effect::paintLayoutEndHold(const KWin::RenderTarget &renderT
     data.setXTranslation(stood->x() - frame.x());
     data.setYTranslation(stood->y() - frame.y());
     const auto clip = deviceRegion & KWin::Region(viewport.mapToDeviceCoordinatesAligned(KWin::RectF(*stood)));
+    // As it was drawn in the layout, once that picture is kept.
+    for (const auto &held : std::as_const(m_layoutEndHold))
+        if (held.window == window && held.picture->taken())
+            return held.picture->drawAt(viewport, renderTarget, window, clip, data, held.pictureOffset);
     return painted([&] { return KWin::effects->paintWindow(renderTarget, viewport, window,
         mask | PAINT_WINDOW_TRANSFORMED, clip, data); });
 }

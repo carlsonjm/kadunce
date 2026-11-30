@@ -407,13 +407,26 @@ bool DesktopStageController::planSession(Session &session,
                 if (bentoColumnsFill(*columns, window)) continue;
                 // §11, Connected: past the open room a card joins the bottom of
                 // the column holding fewest, so two halves become a half and
-                // two quarters, never a third strip. Only where that leaves a
-                // card under its minimum does it start a column at the right.
+                // two quarters, never a third strip. Only a lone column may
+                // gain a second where joining it leaves a card under its
+                // minimum; past two columns, a card that would is not placed
+                // here, and the arrival takes a pane's place instead. Only a
+                // card the person drops at an edge makes a third column.
                 auto joined = *columns;
                 bentoColumnsJoin(joined, window);
-                auto widened = *columns;
-                widened.columns.push_back({{window, false}});
-                *columns = smallestSide(joined) || !smallestSide(widened) ? joined : widened;
+                if (columns->columns.size() >= 2) {
+                    if (!smallestSide(joined)) {
+                        qInfo() << "Kadunce" << Revision << "keeps" << window->windowClass()
+                                << "out of a third column on" << session.outputName << ": under a column it would be too small";
+                        unfitted.append(window);
+                        continue;
+                    }
+                    *columns = joined;
+                } else {
+                    auto widened = *columns;
+                    widened.columns.push_back({{window, false}});
+                    *columns = smallestSide(joined) || !smallestSide(widened) ? joined : widened;
+                }
                 // Four cards stand in even quarters, two columns of two in
                 // the order they stood, where every quarter holds its card.
                 if (auto quarters = bentoColumnsQuartered(*columns);

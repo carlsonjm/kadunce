@@ -5,6 +5,7 @@
 
 // Bento pairing and Stacks, held pictures, and paging between cards.
 #include "EffectInternal.h"
+#include "RegionProbe.h"
 
 namespace Kadunce
 {
@@ -95,10 +96,9 @@ namespace
 // The longest a resized card keeps its earlier picture, should its app be
 // slow to draw at the new size.
 constexpr int HeldPictureLimitMs = 300;
-// The card in use keeps its earlier picture at least this long after its app
-// first draws at the new size: an app's first frames there can be laid out
-// only in part, the rest of the window dark.
-constexpr qint64 KeptPictureSettleMs = 160;
+// The card in use keeps its earlier picture until its app has drawn into the
+// room it was given (probeHeldPictures), or this long at most.
+constexpr int KeptPictureLongestMs = 600;
 }
 
 bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
@@ -124,13 +124,15 @@ bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
         if (it == m_heldPictures.end()) return;
         // The card in use never loses it in one frame: it fades from here.
         if (!it->second.resize && it->second.picture.taken() && m_cardStage->followedWorkArea(guard.data())) {
-            // Not before its app has drawn at the new size for a moment, or,
-            // drawing nothing yet, a moment more.
-            const auto &first = it->second.firstDrawn;
-            const qint64 wait = first.isValid() ? std::max<qint64>(0, KeptPictureSettleMs - first.elapsed()) : KeptPictureSettleMs;
-            QTimer::singleShot(int(wait), this, [this, guard] {
+            // Not before its app has drawn into the room it was given, or
+            // the longest wait.
+            QTimer::singleShot(KeptPictureLongestMs - HeldPictureLimitMs, this, [this, guard] {
                 const auto kept = guard ? m_heldPictures.find(guard.data()) : m_heldPictures.end();
-                if (kept != m_heldPictures.end() && !kept->second.fade.isValid()) kept->second.fade.start();
+                if (kept != m_heldPictures.end() && !kept->second.fade.isValid()) {
+                    qInfo() << "Kadunce" << Revision << "lets the kept picture of" << logNameOf(guard.data()) << "go after"
+                            << KeptPictureLongestMs << "ms, its app not seen to draw into its new room";
+                    kept->second.fade.start();
+                }
                 KWin::effects->addRepaintFull();
             });
             return;
@@ -164,8 +166,12 @@ double Effect::heldPictureShare(KWin::EffectWindow *window)
     if (!kept.fade.isValid()) {
         if (kept.resize || kept.drawnSince < 2) return 1.0;
         if (m_cardStage->followedWorkArea(window)) {
-            if (kept.firstDrawn.isValid() && kept.firstDrawn.elapsed() < KeptPictureSettleMs) return 1.0;
-            kept.fade.start();
+            if (!kept.contentSeen) return 1.0;
+            // Seen to have drawn its new room, the app's own picture takes
+            // over in one frame: faded over it, the two, laid out apart,
+            // showed as a doubled picture for some frames.
+            releaseHeldPicture(window);
+            return 0.0;
         }
     }
     const double left = kept.fade.isValid() ? 1.0 - double(kept.fade.elapsed()) / KeptPictureFadeMs : 0.0;
@@ -182,10 +188,20 @@ bool Effect::drawHeldPicture(const KWin::RenderViewport &viewport, const KWin::R
     if (held == m_heldPictures.end()) return false;
     // Over the card in use it fills the window's frame, as the card was drawn
     // while it followed a panel; under Spread it is fitted whole inside it.
+    // Given far more room, as a pair's half becoming the whole card, it
+    // stands at its own size where it was until the app has drawn the rest:
+    // filled out, it would be drawn stretched.
+    const QSizeF frame = QRectF(window->frameGeometry()).size();
+    const QSizeF old = held->second.frameAtCapture;
+    const bool far = !old.isEmpty() && (frame.width() > old.width() * 1.25 || frame.height() > old.height() * 1.25);
     const qreal whole = data.opacity();
     data.setOpacity(whole * share);
-    const bool drawn = held->second.picture.draw(viewport, renderTarget, window, deviceRegion, data,
-        held->second.fade.isValid() || m_cardStage->followedWorkArea(window));
+    const QPointF origin(window->x(), window->y());
+    const bool drawn = far
+        ? held->second.picture.drawAt(viewport, renderTarget, window, deviceRegion, data,
+                                      QRectF(window->expandedGeometry()).topLeft() - origin)
+        : held->second.picture.draw(viewport, renderTarget, window, deviceRegion, data,
+                                    held->second.fade.isValid() || m_cardStage->followedWorkArea(window));
     data.setOpacity(whole);
     return drawn;
 }
@@ -214,6 +230,27 @@ void Effect::captureOfferPictures()
 
 void Effect::captureHeldPictures()
 {
+    // The panes a layout Meta+B ended are kept as they were drawn in it, on
+    // the first frame after, before their apps draw the sizes they were given
+    // as cards: drawn live, a pane showed its app laid out anew and cut to its
+    // place, with wallpaper where its new size fell short of it.
+    for (auto &stood : m_layoutEndHold) {
+        if (!stood.window || stood.window->isDeleted() || stood.picture->taken()) continue;
+        KWin::EffectWindow *window = stood.window.data();
+        KWin::EffectWindow *before = std::exchange(m_capturingHeld, window);
+        const bool taken = stood.picture->take(window,
+            [&](const KWin::RenderTarget &target, const KWin::RenderViewport &viewport) {
+                KWin::WindowPaintData data;
+                data.setOpacity(1.0);
+                (void)painted([&] { return KWin::effects->drawWindow(target, viewport, window,
+                    PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT, KWin::Region::infinite(), data); });
+            });
+        m_capturingHeld = before;
+        if (taken) stood.pictureOffset = QRectF(window->expandedGeometry()).topLeft() - QRectF(window->frameGeometry()).topLeft();
+    }
+    // Kept, the layout ends, outside the paint.
+    if (m_layoutEndThen)
+        QTimer::singleShot(0, this, [this] { if (auto then = std::exchange(m_layoutEndThen, {})) then(); });
     for (auto &[window, held] : m_heldPictures) {
         if (!held.resize || held.picture.taken() || window->isDeleted()) continue;
         m_capturingHeld = window;
@@ -227,6 +264,7 @@ void Effect::captureHeldPictures()
         m_capturingHeld = nullptr;
         if (!taken) continue;
         held.bufferAtCapture = window->bufferGeometry().size();
+        held.frameAtCapture = QRectF(window->frameGeometry()).size();
         // Resized once the picture is kept, outside the paint.
         QTimer::singleShot(0, this, [this, guard = QPointer<KWin::EffectWindow>(window)] {
             if (!guard) return;
@@ -236,6 +274,51 @@ void Effect::captureHeldPictures()
             it->second.resize = nullptr;
             resize();
         });
+    }
+}
+
+void Effect::probeHeldPictures(KWin::LogicalOutput *screen)
+{
+    // The card in use, given more room, keeps its earlier picture until its
+    // app has drawn into that room: its first pictures at the larger size can
+    // hold its old contents in a corner and one flat colour in the rest,
+    // which showed as a dark band for some frames after the card had grown.
+    for (auto &[window, held] : m_heldPictures) {
+        if (held.resize || !held.picture.taken() || held.contentSeen || held.fade.isValid()
+            || !held.firstDrawn.isValid() || window->isDeleted() || (screen && window->screen() != screen)
+            || !m_cardStage->followedWorkArea(window)) continue;
+        const QRectF frame(window->frameGeometry());
+        const QSizeF old = held.frameAtCapture;
+        const QRectF right = frame.width() > old.width() + 2.0
+            ? QRectF(frame.x() + old.width(), frame.y(), frame.width() - old.width(), frame.height()) : QRectF();
+        const QRectF below = frame.height() > old.height() + 2.0
+            ? QRectF(frame.x(), frame.y() + old.height(), frame.width(), frame.height() - old.height()) : QRectF();
+        // Given no more room, it is drawn when it has drawn twice at its new size.
+        if (right.isEmpty() && below.isEmpty()) {
+            held.contentSeen = held.drawnSince >= 2;
+            continue;
+        }
+        KWin::effects->addRepaintFull();
+        KWin::EffectWindow *before = std::exchange(m_capturingHeld, window);
+        const auto drawIt = [&](const KWin::RenderTarget &target, const KWin::RenderViewport &viewport) {
+            KWin::WindowPaintData data;
+            data.setOpacity(1.0);
+            (void)painted([&] { return KWin::effects->drawWindow(target, viewport, window,
+                PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT, KWin::Region::infinite(), data); });
+        };
+        const RegionProbe across = right.isEmpty() ? RegionProbe{} : RegionProbe::read(right, drawIt);
+        const RegionProbe down = below.isEmpty() ? RegionProbe{} : RegionProbe::read(below, drawIt);
+        m_capturingHeld = before;
+        // Its first picture at a new size can carry only the bars that span it,
+        // the rest still to come: it is drawn when two have shown its room drawn.
+        if ((right.isEmpty() || across.drawn()) && (below.isEmpty() || down.drawn()) && held.drawnSince >= 2) {
+            held.contentSeen = true;
+            qInfo().noquote() << "Kadunce" << Revision << "sees" << logNameOf(window) << "draw into its new room"
+                              << held.firstDrawn.elapsed() << "ms after its first picture at the new size, after"
+                              << held.drawnSince << "pictures; rows" << across.variedRows << "/" << across.rows
+                              << down.variedRows << "/" << down.rows << "columns" << across.variedColumns << "/" << across.columns
+                              << down.variedColumns << "/" << down.columns;
+        }
     }
 }
 
@@ -657,40 +740,52 @@ void Effect::toggleBento()
         m_layoutEndSince.start();
         m_layoutEndGrew = false;
     }
-    (void)m_desktopStage->toggleOnOutput(target->name());
-    observeCardOwnership();
-    // §11, Every display: a layout ended by the key leaves its windows as
-    // cards, the one in use Active, so the key pairs them again. With cards
-    // already held behind the layout, its panes join them.
-    if (!m_cardsOnEveryDisplay || !m_cardStage->canOwnCards(target)) return;
-    // Each pane's Stack is a Stack in the row again, whole, so the key lays
-    // out only its face.
-    onThisStageLater(0, [this, former, inUse, inFront, target = QPointer(target)] {
-        if (!m_cardStage->isActive()) {
-            (void)startTabletInCards(inUse);
-            m_cardStage->settlePaneStacks();
-            return;
-        }
-        if (!target || m_desktopStage->hasSessionOnOutput(target->name())) return;
-        for (const auto &window : former)
-            if (window && !window->isDeleted() && window->screen() == target
-                && m_cardStage->liveCardIndex(window) < 0)
-                (void)m_cardStage->admitArrivalAsCard(window);
-        m_cardStage->settlePaneStacks();
-        KWin::EffectWindow *front = inFront && !inFront->isDeleted()
-            && m_cardStage->liveCardIndex(inFront) >= 0 ? inFront.data() : nullptr;
-        KWin::EffectWindow *active = front ? front : inUse.data();
-        if (active && m_cardStage->liveCardIndex(active) >= 0) (void)m_cardStage->promoteToActive(active);
-        qInfo() << "Kadunce" << Revision << "ended the layout on" << target->name()
-                << "into cards," << (active ? logNameOf(active) : QString()) << "Active";
-        if (front && pairActiveCardIntoBento(target)) {
-            qInfo() << "Kadunce" << Revision << "laid the layout on" << target->name()
-                    << "out again with" << logNameOf(front) << "in it";
-            QTimer::singleShot(0, this, [this, target] { fillLayoutWithCards(target); });
-        }
+    // The layout ends once those pictures are kept, on the next frame, before
+    // any pane is given its card's size: kept after, a quick app had already
+    // drawn itself anew, and its pane showed laid out again where it stood.
+    auto finish = [this, former, inUse, inFront, target = QPointer(target)] {
+        if (!target) return;
+        m_layoutEndSince.start();
+        (void)m_desktopStage->toggleOnOutput(target->name());
         observeCardOwnership();
-        Q_EMIT workspaceContextChanged();
-    });
+        // §11, Every display: a layout ended by the key leaves its windows as
+        // cards, the one in use Active, so the key pairs them again. With cards
+        // already held behind the layout, its panes join them.
+        if (!m_cardsOnEveryDisplay || !m_cardStage->canOwnCards(target)) return;
+        // Each pane's Stack is a Stack in the row again, whole, so the key lays
+        // out only its face.
+        onThisStageLater(0, [this, former, inUse, inFront, target = QPointer(target)] {
+            if (!m_cardStage->isActive()) {
+                (void)startTabletInCards(inUse);
+                m_cardStage->settlePaneStacks();
+                return;
+            }
+            if (!target || m_desktopStage->hasSessionOnOutput(target->name())) return;
+            for (const auto &window : former)
+                if (window && !window->isDeleted() && window->screen() == target
+                    && m_cardStage->liveCardIndex(window) < 0)
+                    (void)m_cardStage->admitArrivalAsCard(window);
+            m_cardStage->settlePaneStacks();
+            KWin::EffectWindow *front = inFront && !inFront->isDeleted()
+                && m_cardStage->liveCardIndex(inFront) >= 0 ? inFront.data() : nullptr;
+            KWin::EffectWindow *active = front ? front : inUse.data();
+            if (active && m_cardStage->liveCardIndex(active) >= 0) (void)m_cardStage->promoteToActive(active);
+            qInfo() << "Kadunce" << Revision << "ended the layout on" << target->name()
+                    << "into cards," << (active ? logNameOf(active) : QString()) << "Active";
+            if (front && pairActiveCardIntoBento(target)) {
+                qInfo() << "Kadunce" << Revision << "laid the layout on" << target->name()
+                        << "out again with" << logNameOf(front) << "in it";
+                QTimer::singleShot(0, this, [this, target] { fillLayoutWithCards(target); });
+            }
+            observeCardOwnership();
+            Q_EMIT workspaceContextChanged();
+        });
+    };
+    if (m_layoutEndHold.isEmpty()) { finish(); return; }
+    m_layoutEndThen = std::move(finish);
+    KWin::effects->addRepaintFull();
+    // Should no frame be drawn, it ends all the same.
+    QTimer::singleShot(100, this, [this] { if (auto then = std::exchange(m_layoutEndThen, {})) then(); });
 }
 
 void Effect::layOutFromSpread(KWin::LogicalOutput *output)

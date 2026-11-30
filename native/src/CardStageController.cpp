@@ -131,6 +131,9 @@ CardStageController::CardStageController(CardStageHost *host)
     m_workAreaGrowTimer.setInterval(WorkAreaGrowWait);
     QObject::connect(&m_workAreaGrowTimer, &QTimer::timeout, &m_workAreaGrowTimer,
                      [this]() { followWorkArea(true); });
+    m_peekStay.setSingleShot(true);
+    m_peekStay.setInterval(PeekStayMs);
+    QObject::connect(&m_peekStay, &QTimer::timeout, &m_peekStay, [this]() { endPeekShift(); });
     m_workAreaStep.setInterval(WorkAreaStepInterval);
     m_workAreaStep.setTimerType(Qt::PreciseTimer);
     QObject::connect(&m_workAreaStep, &QTimer::timeout, &m_workAreaStep, [this]() { stepWorkAreaFollow(); });
@@ -142,7 +145,7 @@ CardStageController::CardStageController(CardStageHost *host)
         if (!m_active || m_presentation != CardPresentation::Active
             || !m_activeRestore.valid || !window || window->isDeleted()
             || !window->window() || !tablet || m_activeSettleRemaining <= 0
-            || m_workAreaStep.isActive()) return;
+            || m_workAreaStep.isActive() || m_peekShifted == window) return;
         // Still growing into its place, or held there for its client's
         // answer: a second settle would start the growth again from where it
         // is drawn, and ask its client a second time mid-way.
@@ -898,6 +901,8 @@ void CardStageController::holdCardInActivePlace(KWin::EffectWindow *window)
         || m_host->sizesItselfForCardStage(window)) return;
     KWin::LogicalOutput *tablet = m_host->tabletOutputForCardStage();
     if (!tablet || window->screen() != tablet) return;
+    // Moved with a peeking panel, it reaches past its place on purpose.
+    if (m_peekShifted == window) return;
     KWin::Window *client = window->window();
     if (client->isInteractiveMove() || client->isInteractiveResize()) return;
     const KWin::RectF target(activeTarget(tablet));

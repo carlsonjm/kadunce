@@ -198,9 +198,9 @@ check 'kept: the pick takes the other pane, its place and its size' at "$l" '[96
 check 'kept: that card waits in Spread' is_card "$e"
 end_pass kept
 
-# Pass four: the third card fits no column the layout holds, so the layout is
-# laid out whole, and the card snapped on the left keeps the left edge, a
-# full-height column of its own.
+# Pass four: the third card fits under no card the layout holds. A pick is
+# placed by the layout, which never starts a third column on its own: it
+# takes the place of the pane used longest ago, never the snapped card's.
 start_client
 open_window 'Snapped' 500 400
 open_window 'Earlier' 500 400
@@ -218,10 +218,10 @@ check 'side: the snapped card holds the left half' at "$s" '[10, 34, 945, 980]'
 check 'side: the pick holds the right half' at "$e" '[965, 34, 945, 980]'
 pick "$g"
 report side-auto-fill
-check 'auto-fill: three panes, none left for Spread' panes 3
-check 'auto-fill: the snapped card keeps the left edge, full height' at "$s" '[10, 34, 566, 980]'
-check 'auto-fill: the large card holds its minimum beside it' at "$g" '[586, 34, 814, 980]'
-check 'auto-fill: the other card holds its minimum at the right' at "$e" '[1410, 34, 500, 980]'
+check 'auto-fill: two panes, no third column' panes 2
+check 'auto-fill: the snapped card stays, at its side and its size' at "$s" '[10, 34, 945, 980]'
+check 'auto-fill: the large card takes the other pane' at "$g" '[965, 34, 945, 980]'
+check 'auto-fill: the card it replaced waits in Spread' is_card "$e"
 end_pass side
 
 if (( failures > 0 )); then
