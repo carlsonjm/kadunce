@@ -977,8 +977,7 @@ PaintResult Effect::paintScreen(const KWin::RenderTarget &renderTarget,
     m_heldBoxDrawnOn = m_placeMapDrawnOn = nullptr;
     HeldDrawScope::beginFrame(this, screen);
     m_stackHoldCentre.reset();
-    m_settingsFrostDrawnOn = nullptr;
-    m_signInGlassDrawnOn = nullptr;
+    m_settingsFrostDrawnOn = nullptr; m_signInGlassDrawnOn = nullptr;
     if (screen) m_frostDrawn.remove(screen->name());
     if (!m_heldPictures.empty()) captureHeldPictures();
     if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);    if (carryCardWaiting()) probeCarryCard();
