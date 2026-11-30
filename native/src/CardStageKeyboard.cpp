@@ -450,7 +450,17 @@ void CardStageController::stepWorkAreaFollow()
     follow.asked = QRectF(window->frameGeometry()).size();
     follow.settled = true;
     m_workAreaStep.stop();
-    if (placed == follow.to) return;
+    if (placed == follow.to) {
+        // Already asked its new size, as a layout's end stands its cards in
+        // the Active card's place before this growth starts: not yet drawn
+        // at it, it keeps the picture it has until its app has drawn into
+        // the room it was given, or the first pictures show a dark band.
+        const QSizeF frame = QRectF(window->frameGeometry()).size();
+        if (m_active && m_presentation == CardPresentation::Active
+            && (std::abs(frame.width() - placed.width()) >= 1.0 || std::abs(frame.height() - placed.height()) >= 1.0))
+            (void)m_host->holdPictureBeforeResizeForCardStage(window, [] {});
+        return;
+    }
     // The picture it has is kept and drawn in the new one's place until the
     // application has drawn at the new size, then faded out over it: the
     // first frames at a new size can be empty or stale, and the two pictures

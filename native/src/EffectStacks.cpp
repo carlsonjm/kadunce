@@ -184,10 +184,20 @@ bool Effect::drawHeldPicture(const KWin::RenderViewport &viewport, const KWin::R
     if (held == m_heldPictures.end()) return false;
     // Over the card in use it fills the window's frame, as the card was drawn
     // while it followed a panel; under Spread it is fitted whole inside it.
+    // Given far more room, as a pair's half becoming the whole card, it
+    // stands at its own size where it was until the app has drawn the rest:
+    // filled out, it would be drawn stretched.
+    const QSizeF frame = QRectF(window->frameGeometry()).size();
+    const QSizeF old = held->second.frameAtCapture;
+    const bool far = !old.isEmpty() && (frame.width() > old.width() * 1.25 || frame.height() > old.height() * 1.25);
     const qreal whole = data.opacity();
     data.setOpacity(whole * share);
-    const bool drawn = held->second.picture.draw(viewport, renderTarget, window, deviceRegion, data,
-        held->second.fade.isValid() || m_cardStage->followedWorkArea(window));
+    const QPointF origin(window->x(), window->y());
+    const bool drawn = far
+        ? held->second.picture.drawAt(viewport, renderTarget, window, deviceRegion, data,
+                                      QRectF(window->expandedGeometry()).topLeft() - origin)
+        : held->second.picture.draw(viewport, renderTarget, window, deviceRegion, data,
+                                    held->second.fade.isValid() || m_cardStage->followedWorkArea(window));
     data.setOpacity(whole);
     return drawn;
 }

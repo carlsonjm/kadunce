@@ -93,7 +93,10 @@ void Effect::settleLayoutEndHold()
     constexpr qint64 Ungrown = 150, Longest = 900;
     KWin::EffectWindow *front = m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Active
         ? m_cardStage->activeCardIdentity() : nullptr;
-    const bool growing = front && m_cardStage->workAreaFollowRect(front);
+    // Growing lasts while it is drawn from the picture it had, until its app
+    // has drawn into its new room: let go before, the panes it had not yet
+    // covered showed wallpaper, or a flat band where its app had not drawn.
+    const bool growing = front && (m_cardStage->workAreaFollowRect(front) || m_heldPictures.count(front));
     if (growing) m_layoutEndGrew = true;
     const qint64 since = m_layoutEndSince.elapsed();
     if ((m_layoutEndGrew && !growing) || (!m_layoutEndGrew && since > Ungrown) || since > Longest) {
