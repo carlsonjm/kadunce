@@ -82,17 +82,9 @@ std::optional<QRectF> Effect::layoutEndRect(const KWin::EffectWindow *window) co
     // growth from a size its app had not drawn yet.
     if (m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Active
         && m_cardStage->activeCardIdentity() == window) {
-        if (m_cardStage->liveGrowing(window)) return std::nullopt;
         const auto own = m_heldPictures.find(const_cast<KWin::EffectWindow *>(window));
         if (own != m_heldPictures.end() && own->second.picture.taken()) return std::nullopt;
     }
-    for (const auto &held : m_layoutEndHold)
-        if (held.window == window) return held.rect;
-    return std::nullopt;
-}
-
-std::optional<QRectF> Effect::layoutEndPlaceForCardStage(const KWin::EffectWindow *window) const
-{
     for (const auto &held : m_layoutEndHold)
         if (held.window == window) return held.rect;
     return std::nullopt;
@@ -109,14 +101,13 @@ void Effect::settleLayoutEndHold()
     // Growing lasts while it is drawn from the picture it had, until its app
     // has drawn into its new room: let go before, the panes it had not yet
     // covered showed wallpaper, or a flat band where its app had not drawn.
-    const bool growing = front && (m_cardStage->workAreaFollowRect(front) || m_heldPictures.count(front)
-                                   || m_cardStage->liveGrowing(front));
+    const bool growing = front && (m_cardStage->workAreaFollowRect(front) || m_heldPictures.count(front));
     // The card in use, once it keeps a picture of its own, is drawn from that
     // and never again from where it stood: let go of its own picture, it
     // showed the pair again for some frames.
     if (front) {
         const auto own = m_heldPictures.find(front);
-        if ((own != m_heldPictures.end() && own->second.picture.taken()) || m_cardStage->liveGrowing(front))
+        if (own != m_heldPictures.end() && own->second.picture.taken())
             m_layoutEndHold.removeIf([front](const LayoutEndHold &held) { return held.window == front; });
     }
     if (growing) m_layoutEndGrew = true;

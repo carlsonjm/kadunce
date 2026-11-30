@@ -134,9 +134,6 @@ CardStageController::CardStageController(CardStageHost *host)
     m_peekStay.setSingleShot(true);
     m_peekStay.setInterval(PeekStayMs);
     QObject::connect(&m_peekStay, &QTimer::timeout, &m_peekStay, [this]() { endPeekShift(); });
-    m_liveGrow.setInterval(WorkAreaStepInterval);
-    m_liveGrow.setTimerType(Qt::PreciseTimer);
-    QObject::connect(&m_liveGrow, &QTimer::timeout, &m_liveGrow, [this]() { stepLiveGrow(); });
     m_workAreaStep.setInterval(WorkAreaStepInterval);
     m_workAreaStep.setTimerType(Qt::PreciseTimer);
     QObject::connect(&m_workAreaStep, &QTimer::timeout, &m_workAreaStep, [this]() { stepWorkAreaFollow(); });
@@ -148,7 +145,7 @@ CardStageController::CardStageController(CardStageHost *host)
         if (!m_active || m_presentation != CardPresentation::Active
             || !m_activeRestore.valid || !window || window->isDeleted()
             || !window->window() || !tablet || m_activeSettleRemaining <= 0
-            || m_workAreaStep.isActive() || m_liveGrow.isActive() || m_peekShifted == window) return;
+            || m_workAreaStep.isActive() || m_peekShifted == window) return;
         // Still growing into its place, or held there for its client's
         // answer: a second settle would start the growth again from where it
         // is drawn, and ask its client a second time mid-way.
@@ -168,9 +165,7 @@ CardStageController::CardStageController(CardStageHost *host)
         const bool grows = target.x() <= current.x() && target.y() <= current.y()
             && target.x() + target.width() >= current.x() + current.width()
             && target.y() + target.height() >= current.y() + current.height();
-        if (grows && LiveGrowth) {
-            startLiveGrow(window, target);
-        } else if (grows) {
+        if (grows) {
             drawWorkAreaFollow(window, target, true);
             if (m_workAreaFollow) {
                 // At the pace and ease a layout's panes move at, not a panel's.
@@ -180,83 +175,15 @@ CardStageController::CardStageController(CardStageHost *host)
                 stepWorkAreaFollow();
             }
         }
-        if (!grows || (!LiveGrowth && !m_workAreaFollow)) {
+        if (!grows || !m_workAreaFollow) {
             QScopedValueRollback<bool> applying(m_applyingWindowState, true);
             client->moveResize(KWin::RectF(target));
         }
         KWin::effects->addRepaintFull();
         qInfo() << "Kadunce Active source settle" << logNameOf(window)
                 << "target" << target << "remaining" << m_activeSettleRemaining
-                << (grows && LiveGrowth ? "grown into it live" : grows && m_workAreaFollow ? "grown into it" : "at once");
+                << (grows && m_workAreaFollow ? "grown into it" : "at once");
     });
-}
-
-void CardStageController::startLiveGrow(KWin::EffectWindow *window, const KWin::Rect &target)
-{
-    // From where it is drawn now, not the size it may already have been asked.
-    m_liveGrowWindow = window;
-    // A pane of the layout just ended grows from where it stood, not from
-    // the card's place it was given meanwhile.
-    m_liveGrowFrom = m_host->layoutEndPlaceForCardStage(window).value_or(QRectF(window->frameGeometry()));
-    m_liveGrowTo = QRectF(KWin::RectF(target));
-    m_liveGrowAsked = QRectF();
-    m_liveGrowAsks = 0;
-    m_liveGrowSince.start();
-    m_liveGrow.start();
-    stepLiveGrow();
-}
-
-void CardStageController::stepLiveGrow()
-{
-    const QPointer<KWin::EffectWindow> window = m_liveGrowWindow;
-    if (!window || window->isDeleted() || !window->window() || !m_active
-        || m_presentation != CardPresentation::Active) {
-        m_liveGrow.stop();
-        m_liveGrowWindow.clear();
-        return;
-    }
-    auto *client = window->window();
-    const QRectF frame(window->frameGeometry());
-    const auto near = [](const QRectF &a, const QRectF &b) {
-        return std::abs(a.width() - b.width()) < 1.0 && std::abs(a.height() - b.height()) < 1.0
-            && std::abs(a.x() - b.x()) < 1.0 && std::abs(a.y() - b.y()) < 1.0;
-    };
-    const int duration = std::max(1, motion(220));
-    const qint64 elapsed = m_liveGrowSince.elapsed();
-    // As an edge drag does: the next size only once the app has drawn the
-    // last, or it has had a moment, so a slow app is never asked faster than
-    // it draws and what is shown is always what it drew.
-    const bool answered = m_liveGrowAsked.isEmpty() || near(frame, m_liveGrowAsked)
-        || (m_liveGrowAskedAt.isValid() && m_liveGrowAskedAt.elapsed() > 100);
-    // Asked its place, it is there once it has answered, as near as the app
-    // draws it: one that rounds its size to its own steps is never exact.
-    if (near(m_liveGrowAsked, m_liveGrowTo) && answered) {
-        qInfo() << "Kadunce Active card grown live" << logNameOf(window) << "to" << m_liveGrowTo
-                << "in" << elapsed << "ms," << m_liveGrowAsks << "sizes asked";
-        m_liveGrow.stop();
-        m_liveGrowWindow.clear();
-        KWin::effects->addRepaintFull();
-        return;
-    }
-    if (elapsed > duration + 1000) {
-        qInfo() << "Kadunce Active card grown live" << logNameOf(window) << "stopped waiting after"
-                << elapsed << "ms at" << frame;
-        m_liveGrow.stop();
-        m_liveGrowWindow.clear();
-        return;
-    }
-    if (!answered) return;
-    const double p = elapsed >= duration ? 1.0
-        : QEasingCurve(QEasingCurve::OutCubic).valueForProgress(double(elapsed) / duration);
-    const auto mix = [p](double from, double to) { return std::round(from + (to - from) * p); };
-    const QRectF ask(mix(m_liveGrowFrom.x(), m_liveGrowTo.x()), mix(m_liveGrowFrom.y(), m_liveGrowTo.y()),
-                     mix(m_liveGrowFrom.width(), m_liveGrowTo.width()), mix(m_liveGrowFrom.height(), m_liveGrowTo.height()));
-    if (near(ask, m_liveGrowAsked)) return;
-    m_liveGrowAsked = ask;
-    m_liveGrowAskedAt.start();
-    ++m_liveGrowAsks;
-    QScopedValueRollback<bool> applying(m_applyingWindowState, true);
-    client->moveResize(KWin::RectF(ask));
 }
 
 bool CardStageController::isActive() const

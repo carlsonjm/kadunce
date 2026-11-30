@@ -63,10 +63,6 @@ inline constexpr int WorkAreaStepInterval = 8;
 inline constexpr int WorkAreaAskEarly = 80;
 // How long a peeking panel may stay before the card it moved is made smaller for real.
 inline constexpr int PeekStayMs = 6000;
-// Prototype: a card a layout's end grows into the Active place is grown live,
-// its app asked each size as an edge drag asks it, rather than drawn growing
-// from a kept picture.
-inline constexpr bool LiveGrowth = true;
 constexpr double LauncherGuestCommitDistance = 58.0;
 constexpr double LauncherGuestDragPreview = 0.18;
 

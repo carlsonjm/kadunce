@@ -1064,7 +1064,7 @@ private:
     // KWin hands it to the window used before (CARD-LIFECYCLE.md §11).
     QPointer<KWin::EffectWindow> m_closeFocusTo;
     [[nodiscard]] bool holdPictureBeforeResizeForCardStage(
-        KWin::EffectWindow *window, const std::function<void()> &resize) override; [[nodiscard]] std::optional<QRectF> layoutEndPlaceForCardStage(const KWin::EffectWindow *window) const override;
+        KWin::EffectWindow *window, const std::function<void()> &resize) override;
     void retireBentoProjectionForCardStage(
         const QList<QPointer<KWin::EffectWindow>> &windows) override;
     [[nodiscard]] bool admitCardToDesktopStage(

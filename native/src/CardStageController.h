@@ -154,10 +154,6 @@ public:
         KWin::EffectWindow *, const std::function<void()> &) {
         return false;
     }
-    // Where a pane of a layout just ended stood, while it is drawn there.
-    [[nodiscard]] virtual std::optional<QRectF> layoutEndPlaceForCardStage(const KWin::EffectWindow *) const {
-        return std::nullopt;
-    }
     virtual void connectManagedWindowForCardStage(
         KWin::EffectWindow *window) = 0;
     virtual void unredirectForCardStage(KWin::EffectWindow *window) = 0;
@@ -976,20 +972,6 @@ private:
     // jump. A panel that stays past PeekStayMs is given its room for real.
     QPointer<KWin::EffectWindow> m_peekShifted; QRect m_peekHome;
     QTimer m_peekStay;
-    // A card a layout's end grows into the Active place is grown live, as an
-    // edge drag grows it: its app asked each size in turn once it has drawn
-    // the last, and drawn as it draws, never from a kept picture.
-    QTimer m_liveGrow;
-    QElapsedTimer m_liveGrowSince;
-    QPointer<KWin::EffectWindow> m_liveGrowWindow;
-    QRectF m_liveGrowFrom, m_liveGrowTo, m_liveGrowAsked;
-    QElapsedTimer m_liveGrowAskedAt;
-    int m_liveGrowAsks = 0;
-    void startLiveGrow(KWin::EffectWindow *window, const KWin::Rect &target);
-    void stepLiveGrow();
-public:
-    [[nodiscard]] bool liveGrowing(const KWin::EffectWindow *window) const { return window && m_liveGrowWindow == window && m_liveGrow.isActive(); }
-private:
     bool peekShift(KWin::EffectWindow *window, KWin::LogicalOutput *output, const KWin::Rect &current, const KWin::Rect &target);
     void endPeekShift();
     // The Active card drawn from the place it stood to the place the work
