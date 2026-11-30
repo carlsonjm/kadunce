@@ -226,7 +226,9 @@ void CardStageController::stepLiveGrow()
     // it draws and what is shown is always what it drew.
     const bool answered = m_liveGrowAsked.isEmpty() || near(frame, m_liveGrowAsked)
         || (m_liveGrowAskedAt.isValid() && m_liveGrowAskedAt.elapsed() > 100);
-    if (near(frame, m_liveGrowTo) && near(m_liveGrowAsked, m_liveGrowTo)) {
+    // Asked its place, it is there once it has answered, as near as the app
+    // draws it: one that rounds its size to its own steps is never exact.
+    if (near(m_liveGrowAsked, m_liveGrowTo) && answered) {
         qInfo() << "Kadunce Active card grown live" << logNameOf(window) << "to" << m_liveGrowTo
                 << "in" << elapsed << "ms," << m_liveGrowAsks << "sizes asked";
         m_liveGrow.stop();
