@@ -136,6 +136,10 @@ Memory::RememberedSession Effect::captureWorkspace()
             if (m_desktopStage->managesWindow(window)) {
                 entry.role = Memory::Role::Pane;
                 entry.side = Memory::paneSide(frame, area);
+                // The pane's own share, which its frame falls short of by the gap.
+                if (output)
+                    if (const auto placed = m_desktopStage->paneShare(output->name(), window))
+                        entry.share = std::round(*placed * 1000.0) / 1000.0;
             } else if (m_cardStage->liveCardIndex(window) >= 0) {
                 entry.role = Memory::Role::Card;
                 const auto snapshot = m_cardStage->workspaceSnapshot();
