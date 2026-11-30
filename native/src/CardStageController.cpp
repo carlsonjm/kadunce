@@ -195,7 +195,9 @@ void CardStageController::startLiveGrow(KWin::EffectWindow *window, const KWin::
 {
     // From where it is drawn now, not the size it may already have been asked.
     m_liveGrowWindow = window;
-    m_liveGrowFrom = QRectF(window->frameGeometry());
+    // A pane of the layout just ended grows from where it stood, not from
+    // the card's place it was given meanwhile.
+    m_liveGrowFrom = m_host->layoutEndPlaceForCardStage(window).value_or(QRectF(window->frameGeometry()));
     m_liveGrowTo = QRectF(KWin::RectF(target));
     m_liveGrowAsked = QRectF();
     m_liveGrowAsks = 0;

@@ -91,6 +91,13 @@ std::optional<QRectF> Effect::layoutEndRect(const KWin::EffectWindow *window) co
     return std::nullopt;
 }
 
+std::optional<QRectF> Effect::layoutEndPlaceForCardStage(const KWin::EffectWindow *window) const
+{
+    for (const auto &held : m_layoutEndHold)
+        if (held.window == window) return held.rect;
+    return std::nullopt;
+}
+
 void Effect::settleLayoutEndHold()
 {
     if (m_layoutEndHold.isEmpty() || m_layoutEndThen) return;

@@ -404,6 +404,10 @@ public:
         SessionScope scope(m_effect, m_session, m_key);
         return cards().holdPictureBeforeResizeForCardStage(window, resize);
     }
+    std::optional<QRectF> layoutEndPlaceForCardStage(const KWin::EffectWindow *window) const override
+    {
+        return cards().layoutEndPlaceForCardStage(window);
+    }
     void retireBentoProjectionForCardStage(const QList<QPointer<KWin::EffectWindow>> &windows) override
     {
         SessionScope scope(m_effect, m_session, m_key);

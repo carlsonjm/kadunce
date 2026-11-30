@@ -154,6 +154,10 @@ public:
         KWin::EffectWindow *, const std::function<void()> &) {
         return false;
     }
+    // Where a pane of a layout just ended stood, while it is drawn there.
+    [[nodiscard]] virtual std::optional<QRectF> layoutEndPlaceForCardStage(const KWin::EffectWindow *) const {
+        return std::nullopt;
+    }
     virtual void connectManagedWindowForCardStage(
         KWin::EffectWindow *window) = 0;
     virtual void unredirectForCardStage(KWin::EffectWindow *window) = 0;
