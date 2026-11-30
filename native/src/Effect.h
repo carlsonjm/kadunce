@@ -365,14 +365,14 @@ private:
     // an app's first frames at a new size can be empty. Only that window is kept, and for at most HeldPictureLimitMs.
     struct HeldPicture {
         KeptPicture picture;
-        QSizeF bufferAtCapture;
+        QSizeF bufferAtCapture, frameAtCapture; bool contentSeen = false; // contentSeen: the room it was given shows the app's drawing (RegionProbe.h)
         std::function<void()> resize;
         int drawnSince = 0; QElapsedTimer fade, firstDrawn;
         QMetaObject::Connection damaged;
     };
     std::map<KWin::EffectWindow *, HeldPicture> m_heldPictures;
     KWin::EffectWindow *m_capturingHeld = nullptr;
-    void captureHeldPictures();
+    void captureHeldPictures(); void probeHeldPictures(KWin::LogicalOutput *screen);
     void releaseHeldPicture(KWin::EffectWindow *window); [[nodiscard]] double heldPictureShare(KWin::EffectWindow *window); bool drawHeldPicture(const KWin::RenderViewport &viewport, const KWin::RenderTarget &renderTarget, KWin::EffectWindow *window, const KWin::Region &deviceRegion, KWin::WindowPaintData &data, double share);
     // Redirects a window into its own picture, taken again when its frame and
     // buffer stop lining up; true when the picture is new.

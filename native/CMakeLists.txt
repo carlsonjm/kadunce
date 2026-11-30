@@ -39,6 +39,7 @@ kcoreaddons_add_plugin(kwin4_effect_kadunce
         src/CardLabelPresentation.h
         src/CardLabelRenderer.h
         src/GestureNote.h
+        src/RegionProbe.h
         src/GestureNoteLabel.h
         src/StuckNotes.h
         src/StuckNotesWatcher.cpp

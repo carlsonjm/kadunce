@@ -5,6 +5,7 @@
 
 // Bento pairing and Stacks, held pictures, and paging between cards.
 #include "EffectInternal.h"
+#include "RegionProbe.h"
 
 namespace Kadunce
 {
@@ -95,10 +96,9 @@ namespace
 // The longest a resized card keeps its earlier picture, should its app be
 // slow to draw at the new size.
 constexpr int HeldPictureLimitMs = 300;
-// The card in use keeps its earlier picture at least this long after its app
-// first draws at the new size: an app's first frames there can be laid out
-// only in part, the rest of the window dark.
-constexpr qint64 KeptPictureSettleMs = 160;
+// The card in use keeps its earlier picture until its app has drawn into the
+// room it was given (probeHeldPictures), or this long at most.
+constexpr int KeptPictureLongestMs = 600;
 }
 
 bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
@@ -124,13 +124,15 @@ bool Effect::holdPictureBeforeResizeForCardStage(KWin::EffectWindow *window,
         if (it == m_heldPictures.end()) return;
         // The card in use never loses it in one frame: it fades from here.
         if (!it->second.resize && it->second.picture.taken() && m_cardStage->followedWorkArea(guard.data())) {
-            // Not before its app has drawn at the new size for a moment, or,
-            // drawing nothing yet, a moment more.
-            const auto &first = it->second.firstDrawn;
-            const qint64 wait = first.isValid() ? std::max<qint64>(0, KeptPictureSettleMs - first.elapsed()) : KeptPictureSettleMs;
-            QTimer::singleShot(int(wait), this, [this, guard] {
+            // Not before its app has drawn into the room it was given, or
+            // the longest wait.
+            QTimer::singleShot(KeptPictureLongestMs - HeldPictureLimitMs, this, [this, guard] {
                 const auto kept = guard ? m_heldPictures.find(guard.data()) : m_heldPictures.end();
-                if (kept != m_heldPictures.end() && !kept->second.fade.isValid()) kept->second.fade.start();
+                if (kept != m_heldPictures.end() && !kept->second.fade.isValid()) {
+                    qInfo() << "Kadunce" << Revision << "lets the kept picture of" << logNameOf(guard.data()) << "go after"
+                            << KeptPictureLongestMs << "ms, its app not seen to draw into its new room";
+                    kept->second.fade.start();
+                }
                 KWin::effects->addRepaintFull();
             });
             return;
@@ -164,7 +166,7 @@ double Effect::heldPictureShare(KWin::EffectWindow *window)
     if (!kept.fade.isValid()) {
         if (kept.resize || kept.drawnSince < 2) return 1.0;
         if (m_cardStage->followedWorkArea(window)) {
-            if (kept.firstDrawn.isValid() && kept.firstDrawn.elapsed() < KeptPictureSettleMs) return 1.0;
+            if (!kept.contentSeen) return 1.0;
             kept.fade.start();
         }
     }
@@ -227,6 +229,7 @@ void Effect::captureHeldPictures()
         m_capturingHeld = nullptr;
         if (!taken) continue;
         held.bufferAtCapture = window->bufferGeometry().size();
+        held.frameAtCapture = QRectF(window->frameGeometry()).size();
         // Resized once the picture is kept, outside the paint.
         QTimer::singleShot(0, this, [this, guard = QPointer<KWin::EffectWindow>(window)] {
             if (!guard) return;
@@ -236,6 +239,49 @@ void Effect::captureHeldPictures()
             it->second.resize = nullptr;
             resize();
         });
+    }
+}
+
+void Effect::probeHeldPictures(KWin::LogicalOutput *screen)
+{
+    // The card in use, given more room, keeps its earlier picture until its
+    // app has drawn into that room: its first pictures at the larger size can
+    // hold its old contents in a corner and one flat colour in the rest,
+    // which showed as a dark band for some frames after the card had grown.
+    for (auto &[window, held] : m_heldPictures) {
+        if (held.resize || !held.picture.taken() || held.contentSeen || held.fade.isValid()
+            || !held.firstDrawn.isValid() || window->isDeleted() || (screen && window->screen() != screen)
+            || !m_cardStage->followedWorkArea(window)) continue;
+        const QRectF frame(window->frameGeometry());
+        const QSizeF old = held.frameAtCapture;
+        const QRectF right = frame.width() > old.width() + 2.0
+            ? QRectF(frame.x() + old.width(), frame.y(), frame.width() - old.width(), frame.height()) : QRectF();
+        const QRectF below = frame.height() > old.height() + 2.0
+            ? QRectF(frame.x(), frame.y() + old.height(), frame.width(), frame.height() - old.height()) : QRectF();
+        // Given no more room, it is drawn when it has drawn twice at its new size.
+        if (right.isEmpty() && below.isEmpty()) {
+            held.contentSeen = held.drawnSince >= 2;
+            continue;
+        }
+        KWin::effects->addRepaintFull();
+        KWin::EffectWindow *before = std::exchange(m_capturingHeld, window);
+        const auto drawIt = [&](const KWin::RenderTarget &target, const KWin::RenderViewport &viewport) {
+            KWin::WindowPaintData data;
+            data.setOpacity(1.0);
+            (void)painted([&] { return KWin::effects->drawWindow(target, viewport, window,
+                PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT, KWin::Region::infinite(), data); });
+        };
+        const RegionProbe across = right.isEmpty() ? RegionProbe{} : RegionProbe::read(right, drawIt);
+        const RegionProbe down = below.isEmpty() ? RegionProbe{} : RegionProbe::read(below, drawIt);
+        m_capturingHeld = before;
+        if ((right.isEmpty() || across.drawn()) && (below.isEmpty() || down.drawn())) {
+            held.contentSeen = true;
+            qInfo().noquote() << "Kadunce" << Revision << "sees" << logNameOf(window) << "draw into its new room"
+                              << held.firstDrawn.elapsed() << "ms after its first picture at the new size, after"
+                              << held.drawnSince << "pictures; rows" << across.variedRows << "/" << across.rows
+                              << down.variedRows << "/" << down.rows << "columns" << across.variedColumns << "/" << across.columns
+                              << down.variedColumns << "/" << down.columns;
+        }
     }
 }
 
