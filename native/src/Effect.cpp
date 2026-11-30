@@ -752,6 +752,7 @@ Effect::Effect()
         const QPointer<KWin::EffectWindow> scrubbed = m_stackScrub.active() ? m_stackScrubPane : nullptr;
         const int place = m_stackScrub.place;
         const bool letGo = std::exchange(m_stackScrubLetGo, false);
+        pointerCarryEnded(carried); // a pulled-out tab carried under the pointer is let go
         endStackScrub();
         endNativeCarryPresentation();
         if (m_heldActiveMove == carried) m_heldActiveMove.clear();

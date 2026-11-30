@@ -977,11 +977,10 @@ PaintResult Effect::paintScreen(const KWin::RenderTarget &renderTarget,
     m_heldBoxDrawnOn = m_placeMapDrawnOn = nullptr;
     HeldDrawScope::beginFrame(this, screen);
     m_stackHoldCentre.reset();
-    m_settingsFrostDrawnOn = nullptr;
-    m_signInGlassDrawnOn = nullptr;
+    m_settingsFrostDrawnOn = nullptr; m_signInGlassDrawnOn = nullptr;
     if (screen) m_frostDrawn.remove(screen->name());
     if (!m_heldPictures.empty()) { captureHeldPictures(); probeHeldPictures(screen); }
-    if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);
+    if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);    if (carryCardWaiting() || !m_carryAsk.token.isEmpty()) probeCarryCard();
     if (screen && screen == tabletOutput()) {
         // Only this display's: another's are read until it paints again.
         for (auto it = m_cardLabelTargets.begin(); it != m_cardLabelTargets.end();) {
@@ -1085,7 +1084,7 @@ PaintResult Effect::paintScreen(const KWin::RenderTarget &renderTarget,
     // The hold ring reads above the card in hand, which covers the pane's middle.
     if (const auto centre = std::exchange(m_stackHoldCentre, std::nullopt))
         m_stackHoldLabel.render(renderTarget, viewport, *centre, stackHoldFilled());
-    drawRoomOffer(renderTarget, viewport, deviceRegion, screen, overlaid);
+    drawRoomOffer(renderTarget, viewport, deviceRegion, screen, overlaid);    if (const auto bar = carryBarOn(screen)) paintCardSurface(m_destinationShader.get(), renderTarget, viewport, deviceRegion, *bar, 0.0, 1.0F, 0.25F, SurfaceTone::current().cardBacking(), 1.0F, carryBarRadius()); // a pulled-out tab's bar, where its application cannot draw its piece
     // Where a placement request is aimed, as a carried card's destination is.
     if (m_destinationShader && screen && m_placementPreview && m_placementPreviewOutput == screen) {
         drawDestinationOutline(renderTarget, viewport, deviceRegion, screen, QRectF(*m_placementPreview));
@@ -1639,11 +1638,10 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         if (window == m_carriedWindow && !drawnAt) drawHeldBoxUnder(renderTarget, viewport);
         auto plan = drawnAt
             ? carryPaintPlan(*drawnAt, drawnAt->topLeft(), QRectF(m_paintingOutput->geometry()))
-            : carryPaintPlan(m_carryPickup, m_carryRuntime->handoff.carry().position(),
-                             QRectF(m_paintingOutput->geometry()));
+            : carryPaintPlan(carryDrawnRect(), carryDrawnRect().topLeft(), QRectF(m_paintingOutput->geometry()));
         // A window just opened shows only where the panes have drawn back.
         const bool opening = plan && settle && revealOpening(window, plan->clip, data);
-        if (!plan || plan->clip.isEmpty()) return paintResult(true);
+        if (!plan || plan->clip.isEmpty() || (window == m_carriedWindow && !drawnAt && carryCardWaiting())) return paintResult(true); // a pulled-out tab's card shows once its page is drawn
         KWin::Rect logicalRegion = window->expandedGeometry().toRect();
         // Leaning into a Stack it would join, it shrinks to 80% about the
         // pointer and tilts 1.5 degrees about its centre.
@@ -1690,6 +1688,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
                     leaned, 0.0, float(data.opacity()), 0.0f, SurfaceTone::current().cardBacking(), 1.0F);
         } else {
             setPositionTransformations(data, logicalRegion, window, target, Qt::KeepAspectRatioByExpanding);
+            if (window == m_carriedWindow && !drawnAt && carryCardPopping()) { data.translate(0.0, target.y() - logicalRegion.y()); logicalRegion.moveTop(target.y()); } // growing out of its tab, a pulled-out card shows its bar first
         }
         // What each frame of a layout motion drew, against what the client had committed, reported with its end.
         const bool traced = fitted && layoutMotion && layoutMotion->trace.size() < 32
@@ -1730,7 +1729,8 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         m_drawingKeptMotion = keptShown ? window : nullptr;
         KWin::WindowPaintData live = data;
         // The opened window is drawn past the later effects, whose opening animation would grow it from its middle.
-        bool drawn = painted([&] { return opening
+        const bool popped = window == m_carriedWindow && !drawnAt && m_carryCardSize; if (popped && carryCardPopping()) KWin::effects->addRepaintFull(); // drawn past the later effects too: it grows out of its tab, never fading in
+        bool drawn = painted([&] { return opening || popped
             ? KWin::effects->drawWindow(renderTarget, viewport, window, mask | PAINT_WINDOW_TRANSFORMED, clip, data)
             : KWin::effects->paintWindow(renderTarget, viewport, window, mask | PAINT_WINDOW_TRANSFORMED, clip, data); });
         m_drawingKeptMotion = nullptr;

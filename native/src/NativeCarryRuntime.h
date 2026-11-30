@@ -5,6 +5,10 @@
 #include "NativeMoveObserver.h"
 #include "CarryInputRoute.h"
 #include <input_event.h>
+#include <pointer_input.h>
+#include <wayland/seat.h>
+#include <wayland_server.h>
+#include <workspace.h>
 #include <QDebug>
 
 namespace Kadunce {
@@ -81,6 +85,30 @@ public:
             if (result == NativeMoveTakeover::Result::Carrying && adopted) adopted(w);
             else cancel();
     }
+    // A move Kadunce began itself under the one button held, for a window
+    // its application asked to have carried: taken as a carry at once, where
+    // a title bar's drag of an ordinary window waits for an edge.
+    bool adoptUnderHeldButton(KWin::Window *w) {
+        const auto ticket = observer.contacts().soleCandidate();
+        if (!ticket || ticket->owner().kind != CarryDevice::Pointer || route.busy() || m_deferred
+            || !w || !w->isInteractiveMove() || KWin::workspace()->moveResizeWindow() != w) return false;
+        const auto contact = observer.contacts().resolve(*ticket);
+        if (!contact) return false;
+        if (observed) observed(w, "proof-held-button");
+        adopt(w, *ticket, contact->position);
+        return route.active();
+    }
+    // A drag an application began with the button a carry holds ends with
+    // that button. The carry takes the button's release, so the seat would
+    // keep the drag and give it every later press and motion: it is ended
+    // here instead, as Escape ends one.
+    static bool endSeatDrag(const char *why) {
+        auto *seat = KWin::waylandServer() ? KWin::waylandServer()->seat() : nullptr;
+        if (!seat || !seat->isDragPointer()) return false;
+        qInfo() << "Kadunce ends the drag the seat still held:" << why;
+        seat->cancelDrag();
+        return true;
+    }
     void cancel() {
         m_deferred.reset();
         if (interrupted) interrupted();
@@ -109,9 +137,22 @@ public:
         clearDeferred(); // Extra press or final native release ends the reservation.
         if (e->state == KWin::PointerButtonState::Pressed && interrupted) interrupted();
         const CarryOwner owner{CarryDevice::Pointer, observer.deviceToken(e->device), e->nativeButton};
-        return dispatch(e->state == KWin::PointerButtonState::Pressed ? route.down(owner) : route.up(owner), owner, e->position);
+        const bool taken = dispatch(e->state == KWin::PointerButtonState::Pressed ? route.down(owner) : route.up(owner), owner, e->position);
+        if (taken && e->state == KWin::PointerButtonState::Released) endSeatDrag("a carry took its button's release");
+        return taken;
     }
     bool pointerMotion(KWin::PointerMotionEvent *e) override {
+        // A carry holds a pointer only while a button is down. With none
+        // down its release went unseen, and the pointer is let go rather
+        // than kept from everything else.
+        if (route.busy() && route.owner().kind == CarryDevice::Pointer
+            && KWin::input()->pointer() && !KWin::input()->pointer()->areButtonsPressed()) {
+            qInfo() << "Kadunce lets go of a pointer whose button came up where the carry never saw it";
+            const auto owner = route.owner();
+            dispatch(route.streamGone(CarryDevice::Pointer, owner.device), owner);
+            endSeatDrag("no button holds it");
+            return false;
+        }
         if (m_deferred && m_deferred->ticket.owner().kind == CarryDevice::Pointer
             && m_deferred->ticket.owner().device == observer.deviceToken(e->device)
             && tryEntry(e->position)) return dispatch(route.motion(route.owner()), route.owner(), e->position);
