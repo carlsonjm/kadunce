@@ -4,6 +4,7 @@
 // pulling, as a tab pulled out of its strip, follows that finger as a window
 // carried by its title bar does, and settles where the finger lets go.
 #include "EffectInternal.h"
+#include "PictureProbe.h"
 #include <options.h>
 #include <wayland/seat.h>
 #include <wayland/surface.h>
@@ -41,6 +42,15 @@ constexpr int PopMs = 180;
 // Until its page is drawn, the card is not drawn (the browser's piece of the
 // tab stands under the pointer); at the longest this long.
 constexpr int PopWaitMs = 500;
+// Whether its page is drawn is read from the window's own picture, drawn this
+// small: an application's first pictures of a new window are empty, whatever
+// it says. A row of the picture with more than one colour in it is drawn; a
+// page is in the picture when this share of its rows are, and a window with
+// fewer (its bar alone, over an empty page) grows this long after the first.
+constexpr int ProbeAcross = 64;
+constexpr int ProbeDownMost = 96;
+constexpr double ProbePageShare = 0.3;
+constexpr int ProbeBarAloneMs = 120;
 
 QString touchUnderName(const QPointF &point)
 {
@@ -280,7 +290,7 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
             m_carryCardGrab = grab;
             // It stays the bar it starts as until its application says the
             // page in it is drawn (carryCardReady), or a moment at most.
-            m_carryCardPop.invalidate();
+            m_carryCardPop.invalidate(); m_carryCardBar.invalidate();
             m_carryCardHeld.start();
             const QPointer<KWin::EffectWindow> held(window);
             QTimer::singleShot(PopWaitMs, this, [this, held] {
@@ -318,27 +328,43 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
 
 bool Effect::carryCardReady(const QString &token)
 {
-    // Its application says the page in the carried card is drawn: it grows.
-    if (token.isEmpty() || token != m_carryCardToken || !m_carryCardSize || !m_carryCardHeld.isValid()
-        || m_carryCardPop.isValid()) return false;
-    // The application has drawn it; the compositor has it with the window's
-    // next picture, so the card grows from then (or 70 ms at most), never
-    // showing a frame before the page is in it.
-    const QPointer<KWin::EffectWindow> window(m_carriedWindow);
-    const qint64 asked = m_carryCardHeld.elapsed();
-    auto grow = std::make_shared<std::function<void(const char *)>>();
-    *grow = [this, window, token, asked](const char *why) {
-        if (!window || window != m_carriedWindow || token != m_carryCardToken || m_carryCardPop.isValid()) return;
-        qInfo().noquote() << "Kadunce" << Revision << "grows the card for" << token << "as its page is drawn,"
-                          << asked << "ms after it was taken," << why;
-        m_carryCardPop.start();
-        KWin::effects->addRepaintFull();
-    };
-    if (window)
-        connect(window, &KWin::EffectWindow::windowDamaged, this,
-                [grow](KWin::EffectWindow *) { (*grow)("with its next picture"); }, Qt::SingleShotConnection);
-    QTimer::singleShot(70, this, [grow] { (*grow)("with no picture since"); });
+    // Its application says the page in the carried card is drawn. The card
+    // grows by what its window's picture shows (probeCarryCard), which this
+    // word runs ahead of; it is recorded beside that.
+    if (token.isEmpty() || token != m_carryCardToken || !m_carryCardSize || !m_carryCardHeld.isValid()) return false;
+    qInfo().noquote() << "Kadunce" << Revision << "hears the page is drawn for" << token << m_carryCardHeld.elapsed()
+                      << "ms after its card was taken," << (m_carryCardPop.isValid() ? "the card growing already" : "the card not yet grown");
     return true;
+}
+
+void Effect::probeCarryCard()
+{
+    KWin::EffectWindow *window = m_carriedWindow.data();
+    if (!window || window->isDeleted() || !carryCardWaiting() || !KWin::effects->isOpenGLCompositing()) return;
+    // It is read again with every frame until the card grows.
+    KWin::effects->addRepaintFull();
+    KWin::EffectWindow *before = std::exchange(m_capturingHeld, window);
+    const PictureProbe probe = PictureProbe::read(window, ProbeAcross, ProbeDownMost,
+        [&](const KWin::RenderTarget &target, const KWin::RenderViewport &viewport) {
+            KWin::WindowPaintData data;
+            data.setOpacity(1.0);
+            (void)painted([&] { return KWin::effects->drawWindow(target, viewport, window,
+                PAINT_WINDOW_TRANSFORMED | PAINT_WINDOW_TRANSLUCENT, KWin::Region::infinite(), data); });
+        });
+    m_capturingHeld = before;
+    if (probe.rows <= 0) return;
+    const int drawn = probe.drawn;
+    if (drawn > 0 && !m_carryCardBar.isValid()) {
+        m_carryCardBar.start();
+        qInfo().noquote() << "Kadunce" << Revision << "sees the first picture of" << logNameOf(window) << "with"
+                          << drawn << "of" << probe.rows << "rows drawn," << m_carryCardHeld.elapsed() << "ms after its card was taken";
+    }
+    const bool page = drawn >= int(std::ceil(probe.rows * ProbePageShare));
+    if (!page && !(m_carryCardBar.isValid() && m_carryCardBar.elapsed() >= ProbeBarAloneMs)) return;
+    qInfo().noquote() << "Kadunce" << Revision << "grows the card of" << logNameOf(window)
+                      << (page ? "as its page is in its picture," : "with its bar alone in its picture,")
+                      << drawn << "of" << probe.rows << "rows drawn," << m_carryCardHeld.elapsed() << "ms after it was taken";
+    m_carryCardPop.start();
 }
 
 bool Effect::carryCardWaiting() const

@@ -521,7 +521,7 @@ void Effect::endNativeCarryPresentation()
         unredirect(m_carriedWindow);
     }
     m_carriedWindow.clear(); m_carryDestination.reset(); m_carryPreview.reset();
-    m_carryCardSize.reset(); m_carryCardPop.invalidate(); m_carryCardHeld.invalidate(); m_carryCardToken.clear();
+    m_carryCardSize.reset(); m_carryCardPop.invalidate(); m_carryCardHeld.invalidate(); m_carryCardBar.invalidate(); m_carryCardToken.clear();
     syncNotesPause();
     m_stackLeanTo = false; m_stackLeanFrom = 0.0; m_stackLeanClock.invalidate();
     m_carryWidthEdge = CarryWidthEdge::None; m_carryWidth = 0.0; m_carryWidthClock.invalidate();

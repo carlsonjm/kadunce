@@ -981,7 +981,7 @@ PaintResult Effect::paintScreen(const KWin::RenderTarget &renderTarget,
     m_signInGlassDrawnOn = nullptr;
     if (screen) m_frostDrawn.remove(screen->name());
     if (!m_heldPictures.empty()) captureHeldPictures();
-    if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);
+    if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);    if (carryCardWaiting()) probeCarryCard();
     if (screen && screen == tabletOutput()) {
         // Only this display's: another's are read until it paints again.
         for (auto it = m_cardLabelTargets.begin(); it != m_cardLabelTargets.end();) {
