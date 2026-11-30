@@ -966,6 +966,14 @@ private:
     bool m_applyingWindowState = false;
     QTimer m_activeSettleTimer;
     QTimer m_workAreaGrowTimer;
+    // The Active card moved, at its own size, with a hidden panel peeking in
+    // at one edge, its far edge tucked past the display's, rather than made
+    // smaller: an application laid out again at a new height shows it in a
+    // jump. A panel that stays past PeekStayMs is given its room for real.
+    QPointer<KWin::EffectWindow> m_peekShifted; QRect m_peekHome;
+    QTimer m_peekStay;
+    bool peekShift(KWin::EffectWindow *window, KWin::LogicalOutput *output, const KWin::Rect &current, const KWin::Rect &target);
+    void endPeekShift();
     // The Active card drawn from the place it stood to the place the work
     // area gives it now, in step with the panel sliding in or out beside it:
     // the panel's own duration and curve. It is drawn into the moving place

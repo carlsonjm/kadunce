@@ -61,6 +61,8 @@ inline constexpr int PanelSlideOutSettle = 200;
 inline constexpr int WorkAreaStepInterval = 8;
 // How long before a slide ends a card making way is asked for its size.
 inline constexpr int WorkAreaAskEarly = 80;
+// How long a peeking panel may stay before the card it moved is made smaller for real.
+inline constexpr int PeekStayMs = 6000;
 constexpr double LauncherGuestCommitDistance = 58.0;
 constexpr double LauncherGuestDragPreview = 0.18;
 
