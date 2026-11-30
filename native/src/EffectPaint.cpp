@@ -980,7 +980,7 @@ PaintResult Effect::paintScreen(const KWin::RenderTarget &renderTarget,
     m_settingsFrostDrawnOn = nullptr; m_signInGlassDrawnOn = nullptr;
     if (screen) m_frostDrawn.remove(screen->name());
     if (!m_heldPictures.empty()) captureHeldPictures();
-    if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);    if (carryCardWaiting()) probeCarryCard();
+    if (!m_bentoMotions.isEmpty()) captureMotionPictures(screen);    if (carryCardWaiting() || !m_carryAsk.token.isEmpty()) probeCarryCard();
     if (screen && screen == tabletOutput()) {
         // Only this display's: another's are read until it paints again.
         for (auto it = m_cardLabelTargets.begin(); it != m_cardLabelTargets.end();) {
@@ -1084,7 +1084,7 @@ PaintResult Effect::paintScreen(const KWin::RenderTarget &renderTarget,
     // The hold ring reads above the card in hand, which covers the pane's middle.
     if (const auto centre = std::exchange(m_stackHoldCentre, std::nullopt))
         m_stackHoldLabel.render(renderTarget, viewport, *centre, stackHoldFilled());
-    drawRoomOffer(renderTarget, viewport, deviceRegion, screen, overlaid);
+    drawRoomOffer(renderTarget, viewport, deviceRegion, screen, overlaid);    if (const auto bar = carryBarOn(screen)) paintCardSurface(m_destinationShader.get(), renderTarget, viewport, deviceRegion, *bar, 0.0, 1.0F, 0.25F, SurfaceTone::current().cardBacking(), 1.0F, carryBarRadius()); // a pulled-out tab's bar, where its application cannot draw its piece
     // Where a placement request is aimed, as a carried card's destination is.
     if (m_destinationShader && screen && m_placementPreview && m_placementPreviewOutput == screen) {
         drawDestinationOutline(renderTarget, viewport, deviceRegion, screen, QRectF(*m_placementPreview));

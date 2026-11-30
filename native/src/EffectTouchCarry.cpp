@@ -50,7 +50,30 @@ constexpr int PopWaitMs = 500;
 constexpr int ProbeAcross = 64;
 constexpr int ProbeDownMost = 96;
 constexpr double ProbePageShare = 0.3;
-constexpr int ProbeBarAloneMs = 120;
+constexpr int ProbeBarAloneRows = 3;
+constexpr int ProbeBarAloneMs = 150;
+// Where the application cannot draw its tab's piece, outside its own window,
+// the card's bar stands under the pointer instead, this round at its corners.
+constexpr float BarRadius = 8.0F;
+
+// The card a window of this size is carried as on a display, and how much
+// smaller than the window it is.
+struct CardFit { QSizeF size; double scale = 1.0; };
+CardFit cardFit(QSizeF window, const KWin::LogicalOutput *display)
+{
+    // A narrow window's card is held to three quarters as tall as the
+    // widest card is wide, so no card stands taller than it is wide.
+    const double width = std::clamp(display->geometry().width() * CardShare, CardNarrowest, CardWidest);
+    const double scale = std::min({1.0, width / window.width(), width * 0.75 / window.height()});
+    return {window * scale, scale};
+}
+// A window wider than half its display arrives at half the display's width,
+// at its own proportions, so it does not cover everything.
+QSizeF arrivalSize(QSizeF size, const KWin::LogicalOutput *display)
+{
+    const double half = display ? display->geometry().width() / 2.0 : 0.0;
+    return display && size.width() > half && size.width() > 0 ? QSizeF(half, size.height() * half / size.width()) : size;
+}
 
 QString touchUnderName(const QPointF &point)
 {
@@ -137,8 +160,10 @@ bool Effect::carryOpenedWindow(const QString &token, uint pid, const QString &ap
     // The window may have opened a moment before the ask came.
     for (const Opening &opening : std::as_const(m_opening)) {
         KWin::EffectWindow *window = opening.window;
+        // Never the window the tab is pulled from, nor one long taken in.
         if (!window || window->isDeleted() || opening.since.elapsed() > AskBeforeMs || !window->window()
-            || window->window()->pid() != pid) continue;
+            || window->window()->pid() != pid || window == inUse || m_desktopStage->managesWindow(window)
+            || m_cardStage->liveCardIndex(window) >= 0) continue;
         if (carryAskedFor(window, nullptr)) return true;
     }
     const QString asked = token;
@@ -241,27 +266,17 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
                           << "under the pointer while another drag holds it; admits it as opened";
         return false;
     }
-    // A window wider than half its display arrives at half the display's
-    // width, at its own proportions, so it does not cover everything.
-    QSizeF size = client->frameGeometry().size();
     KWin::LogicalOutput *display = window->screen();
-    if (display) {
-        const double half = display->geometry().width() / 2.0;
-        if (size.width() > half && size.width() > 0)
-            size = QSizeF(half, size.height() * half / size.width());
-    }
+    const QSizeF size = arrivalSize(client->frameGeometry().size(), display);
     QPointF grab = given ? *given : QPointF(std::min(size.width() / 4.0, GrabAcrossMax), GrabDown);
     // Under the pointer it is drawn as a small card, held by its own bar:
     // its window stands with that card's corner on its own, so the picture
     // drawn smaller keeps the pointer where it holds it.
     std::optional<QSizeF> card;
     if (pointer && display && size.width() > 0) {
-        // A narrow window's card is held to three quarters as tall as the
-        // widest card is wide, so no card stands taller than it is wide.
-        const double width = std::clamp(display->geometry().width() * CardShare, CardNarrowest, CardWidest);
-        const double scale = std::min({1.0, width / size.width(), width * 0.75 / size.height()});
-        card = size * scale;
-        grab *= scale;
+        const CardFit fit = cardFit(size, display);
+        card = fit.size;
+        grab *= fit.scale;
     }
     client->moveResize(KWin::RectF(point - grab, size));
     m_touchCarry.window = window;
@@ -290,7 +305,7 @@ bool Effect::carryUnder(KWin::EffectWindow *window, KWin::EffectWindow *source, 
             m_carryCardGrab = grab;
             // It stays the bar it starts as until its application says the
             // page in it is drawn (carryCardReady), or a moment at most.
-            m_carryCardPop.invalidate(); m_carryCardBar.invalidate();
+            m_carryCardPop.invalidate(); m_carryCardBar.invalidate(); m_carryCardSeen = false;
             m_carryCardHeld.start();
             const QPointer<KWin::EffectWindow> held(window);
             QTimer::singleShot(PopWaitMs, this, [this, held] {
@@ -340,9 +355,10 @@ bool Effect::carryCardReady(const QString &token)
 void Effect::probeCarryCard()
 {
     KWin::EffectWindow *window = m_carriedWindow.data();
+    // It is read again with every frame until the card grows, and the bar
+    // that stands for it meanwhile follows the pointer.
+    if (carryCardWaiting() || !m_carryAsk.token.isEmpty()) KWin::effects->addRepaintFull();
     if (!window || window->isDeleted() || !carryCardWaiting() || !KWin::effects->isOpenGLCompositing()) return;
-    // It is read again with every frame until the card grows.
-    KWin::effects->addRepaintFull();
     KWin::EffectWindow *before = std::exchange(m_capturingHeld, window);
     const PictureProbe probe = PictureProbe::read(window, ProbeAcross, ProbeDownMost,
         [&](const KWin::RenderTarget &target, const KWin::RenderViewport &viewport) {
@@ -354,11 +370,13 @@ void Effect::probeCarryCard()
     m_capturingHeld = before;
     if (probe.rows <= 0) return;
     const int drawn = probe.drawn;
-    if (drawn > 0 && !m_carryCardBar.isValid()) {
-        m_carryCardBar.start();
+    if (drawn > 0 && !m_carryCardSeen) {
+        m_carryCardSeen = true;
         qInfo().noquote() << "Kadunce" << Revision << "sees the first picture of" << logNameOf(window) << "with"
                           << drawn << "of" << probe.rows << "rows drawn," << m_carryCardHeld.elapsed() << "ms after its card was taken";
     }
+    // An empty first picture has a line or so in it; a bar has more.
+    if (drawn >= ProbeBarAloneRows && !m_carryCardBar.isValid()) m_carryCardBar.start();
     const bool page = drawn >= int(std::ceil(probe.rows * ProbePageShare));
     if (!page && !(m_carryCardBar.isValid() && m_carryCardBar.elapsed() >= ProbeBarAloneMs)) return;
     qInfo().noquote() << "Kadunce" << Revision << "grows the card of" << logNameOf(window)
@@ -366,6 +384,31 @@ void Effect::probeCarryCard()
                       << drawn << "of" << probe.rows << "rows drawn," << m_carryCardHeld.elapsed() << "ms after it was taken";
     m_carryCardPop.start();
 }
+
+std::optional<QRectF> Effect::carryBarOn(KWin::LogicalOutput *screen) const
+{
+    // From the ask until the card grows, the tab's piece is its application's
+    // to draw, and only inside its own window. With the pointer outside that
+    // window, the card's bar stands under it, where and as wide as the card
+    // will begin: never nothing in hand.
+    const bool waiting = carryCardWaiting();
+    const bool asked = !waiting && !m_carryAsk.token.isEmpty() && steadyMs() - m_carryAsk.at <= AskAfterMs
+        && KWin::input() && (KWin::input()->qtButtonStates() & Qt::LeftButton);
+    if (!screen || (!asked && !waiting)) return std::nullopt;
+    const QPointF at = KWin::effects->cursorPos();
+    KWin::EffectWindow *source = waiting ? m_touchCarry.source.data() : m_carryAsk.source.data();
+    if (!QRectF(screen->geometry()).contains(at) || !source || source->isDeleted()
+        || QRectF(source->frameGeometry()).contains(at)) return std::nullopt;
+    if (waiting) return carryDrawnRect();
+    const QSizeF size = arrivalSize(source->frameGeometry().size(), screen);
+    if (size.isEmpty()) return std::nullopt;
+    const CardFit fit = cardFit(size, screen);
+    const QPointF grab = m_carryAsk.grab * fit.scale;
+    return QRectF(at - QPointF(grab.x() * PopFromShare, grab.y()),
+                  QSizeF(fit.size.width() * PopFromShare, std::min(fit.size.height(), PopFromHeight)));
+}
+
+float Effect::carryBarRadius() const { return BarRadius; }
 
 bool Effect::carryCardWaiting() const
 {
