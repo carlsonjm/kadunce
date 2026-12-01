@@ -1016,9 +1016,19 @@ void Effect::updateNativeCarryDestination(QPointF contact)
             const auto reserved = m_desktopStage->prepareCardDrop(m_carriedWindow, target,
                 KWin::RectF(QRectF(handoff.carry().position(), m_carryPickup.size())),
                 DesktopStageController::CardDropIntent::ActivateBento, side, nullptr, true);
-            if (!reserved) return;
+            // Once per carry and step: which step left the card no place.
+            const auto unplaced = [this](const char *step) {
+                const QString line = QStringLiteral("cannot place %1 alone: %2")
+                    .arg(applicationIdentity(m_carriedWindow), QString::fromLatin1(step));
+                if (line != m_lastEdgeEntryLog) {
+                    m_lastEdgeEntryLog = line;
+                    qInfo() << "Kadunce" << Revision << qPrintable(line);
+                }
+            };
+            if (!reserved) return unplaced(m_desktopStage->hasSessionOnOutput(target->name())
+                ? "the display has a layout" : "the drop was refused");
             m_carryPreview = m_desktopStage->cardDropPreview(*reserved);
-            if (!m_carryPreview) return;
+            if (!m_carryPreview) return unplaced("no layout of one could be planned");
             m_carryDestination = reserved;
             // §11, Connected: the layout the card left waits in Spread, and a
             // side snap is a purposeful act, so the layout comes back with the
@@ -1060,6 +1070,10 @@ void Effect::updateNativeCarryDestination(QPointF contact)
                             [this, carried] {
                                 return m_cardStage->releasePairToBento(carried, nullptr);
                             });
+                    if (!committed)
+                        qInfo() << "Kadunce" << Revision << "let go of" << logNameOf(carried.data())
+                                << "at the edge without placing it alone: source"
+                                << (bento ? m_desktopStage->nativeCarrySourceValid(source) : cardCarrySourceValid(source));
                     if (committed && carried && !behind.isEmpty()) {
                         m_cardStage->notePaneStack(carried, behind);
                         m_cardStage->settlePaneStacks();

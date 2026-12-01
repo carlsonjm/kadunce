@@ -669,7 +669,11 @@ bool CardStageController::releasePairToBento(KWin::EffectWindow *carried,
     const bool fromDesktop = !partner && liveCardIndex(carried) < 0;
     if ((!m_active && !fromDesktop) || m_launcherGuestActive || !carried
         || carried == partner || m_presentation == CardPresentation::Bento
-        || (partner && liveCardIndex(partner) < 0)) return false;
+        || (partner && liveCardIndex(partner) < 0)) {
+        qInfo() << "Kadunce" << Revision << "cannot give up" << logNameOf(carried) << "to a layout: active"
+                << m_active << "guest" << m_launcherGuestActive << "presentation" << int(m_presentation);
+        return false;
+    }
     finishCardGrab(false);
     QList<QPointer<KWin::EffectWindow>> pair;
     if (partner) pair.append(partner);
