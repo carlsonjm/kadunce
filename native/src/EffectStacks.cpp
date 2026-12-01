@@ -1379,6 +1379,8 @@ bool Effect::restoreLeftLayout(KWin::EffectWindow *front, const QList<KWin::Effe
         (void)m_cardStage->promoteToActive(front);
         placed = partner ? pairCardsIntoBento(tablet, front, partner, side)
                          : placeActiveCardAlone(tablet, side);
+        // Alone, it takes back the very place it left, corner and width too.
+        if (placed && !partner && left.alone) (void)m_desktopStage->placeAloneAt(front, *left.alone, "as it left it");
     }
     qInfo() << "Kadunce" << Revision << (placed ? "gave" : "could not give") << logNameOf(front)
             << "back the" << (left.right ? "right" : "left") << "pane it left";

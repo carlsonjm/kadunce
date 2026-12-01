@@ -732,6 +732,7 @@ void Effect::carryToward(KeyDirection direction)
                     > QRectF(output->geometry()).center().x();
                 for (const auto &other : m_desktopStage->panesOn(output->name()))
                     if (other && other.data() != focused) left.partners.append(other);
+                left.alone = m_desktopStage->aloneRectOf(focused);
                 m_leftLayouts.insert(focused, left);
             }
             focused->window()->sendToOutput(next);

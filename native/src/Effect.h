@@ -460,7 +460,7 @@ private:
     void keysLeftOpening(KWin::EffectWindow *activated); [[nodiscard]] bool openingCardDrawn(const KWin::EffectWindow *window) const; // journal: what moved the keys from a window coming into view
     [[nodiscard]] std::optional<bool> paintOpeningCard(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data);
     struct LeftLayout {
-        bool right = false;
+        bool right = false; std::optional<BentoRect> alone; // the place of its own it left, standing alone
         QList<QPointer<KWin::EffectWindow>> partners;
     };
     QHash<const KWin::EffectWindow *, LeftLayout> m_leftLayouts;

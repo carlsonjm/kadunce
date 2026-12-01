@@ -673,6 +673,13 @@ void Effect::showMovedCard(KWin::EffectWindow *card, const QList<QPointer<KWin::
         return;
     }
     KWin::LogicalOutput *here = tabletOutput();
+    // A card the stage took from another display still stands there until
+    // something moves it: it goes now, as a pane sent by the keys does, so
+    // what is shown below finds it here.
+    if (here && card->window() && card->window()->moveResizeOutput() != here) {
+        qInfo() << "Kadunce" << Revision << "sends moved" << logNameOf(card) << "to" << here->name() << "to show it";
+        card->window()->sendToOutput(here);
+    }
     // Its application answers the move in its own time, and until it has the
     // window stands on the display it left.
     if (here && card->screen() != here && tries > 0) {
