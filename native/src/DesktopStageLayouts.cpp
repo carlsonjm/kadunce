@@ -352,7 +352,15 @@ bool DesktopStageController::planSession(Session &session,
                 for (const auto &window : std::as_const(owned))
                     whole = whole && (window == (snapped ? session.sideWindow : flowArrival)
                                       || session.windows.contains(window));
-                if (whole && !standing.empty()) columns = bentoColumnsFromRects(standing, standingRects);
+                if (whole && !standing.empty()) {
+                    const bool given = session.givenRects.size() == session.rects.size()
+                        && std::equal(session.rects.cbegin(), session.rects.cend(), session.givenRects.cbegin(),
+                                      [](const BentoRect &a, const BentoRect &b) {
+                                          return std::abs(a.x - b.x) < 1e-6 && std::abs(a.width - b.width) < 1e-6
+                                              && std::abs(a.y - b.y) < 1e-6 && std::abs(a.height - b.height) < 1e-6;
+                                      });
+                    columns = bentoColumnsFromRects(standing, standingRects, given);
+                }
                 // Any other shape is dealt into columns first, so a snap on a
                 // Connected display always names a place.
                 if (whole && !standing.empty() && !columns) columns = bentoColumnsDealt(standing);
@@ -1196,6 +1204,12 @@ void DesktopStageController::shedUnsettledPanes(const QString &key)
     const auto area = stageArea(output);
     const auto pixels = sessionPixels(*session, area);
     QList<QPointer<KWin::EffectWindow>> unsettled;
+    // An application slow to wake answers late, standing larger than its
+    // place a while: it is asked again for a few seconds before it leaves,
+    // never shed while it may still answer.
+    constexpr qint64 RefusingPaneGrace = 3000;
+    m_refusingPanes.removeIf([](const auto &since) { return since.value().elapsed() > 4 * RefusingPaneGrace; });
+    bool waiting = false;
     for (int index = 0; index < session->windows.size(); ++index) {
         const auto &window = session->windows.at(index);
         if (!window || window->isDeleted() || !window->window()) continue;
@@ -1203,12 +1217,36 @@ void DesktopStageController::shedUnsettledPanes(const QString &key)
         // read here as the layout failing to place a window that is asleep.
         if (window->isMinimized()) continue;
         const auto &pixel = pixels.at(std::size_t(index));
-        if (window->screen() == output && withinPixel(window->frameGeometry(), pixel)) continue;
+        if (window->screen() == output && withinPixel(window->frameGeometry(), pixel)) {
+            m_refusingPanes.remove(window);
+            continue;
+        }
+        const QRectF frame(window->frameGeometry());
+        if (window->screen() == output && !window->isUserMove()
+            && (frame.width() > pixel.width + 1.0 || frame.height() > pixel.height + 1.0)) {
+            QElapsedTimer &since = m_refusingPanes[window];
+            if (!since.isValid()) since.start();
+            if (since.elapsed() < RefusingPaneGrace) {
+                qInfo() << "Kadunce" << Revision << "waits for" << logNameOf(window) << "to answer for its pane on"
+                        << key << "at" << frame << ", asked" << KWin::RectF(pixel.x, pixel.y, pixel.width, pixel.height);
+                waiting = true;
+                continue;
+            }
+        }
+        m_refusingPanes.remove(window);
         qInfo() << "Kadunce" << Revision << "sheds" << logNameOf(window) << "from" << key
                 << "at" << window->frameGeometry() << "for its pane"
                 << KWin::RectF(pixel.x, pixel.y, pixel.width, pixel.height)
                 << (window->isUserMove() ? "while KWin holds a move of it" : "");
         unsettled.append(window);
+    }
+    if (waiting && unsettled.isEmpty()) {
+        QTimer::singleShot(500, &m_settleTimer, [this, key] {
+            auto again = m_sessions.find(key);
+            if (again != m_sessions.end() && !again->applying && !m_interactionWindow && applySession(again.value(), false))
+                scheduleSettle();
+        });
+        return;
     }
     // DECISIONS.md § A display without cards organizes everything it shows:
     // there a window the layout cannot show waits in the dock, and the panes

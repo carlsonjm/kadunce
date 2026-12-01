@@ -255,7 +255,7 @@ public:
     // whether four panes meet so the row line runs on both sides, and `pill`
     // its round plate.
     struct GrabRail { QString output; int index; bool vertical; QRectF pill; QRectF hitArea;
-        bool both = false; int rowIndex = -1; bool wholeRow = false; };
+        bool both = false; int rowIndex = -1; bool wholeRow = false; bool alone = false; };
     QList<GrabRail> grabRails() const;
     // Why the layout on `output` draws no dividers, for the workspace
     // context; empty when nothing withholds them.
@@ -459,6 +459,9 @@ private:
         // pane leaving opens its room, an arrival fills open room, and one
         // with no room to fill lays the whole layout out again.
         std::optional<BentoPlacedColumns> placed;
+        // The panes as a split the person gave left them (setPaneShare); a
+        // flow reading columns from panes still standing so keeps those widths.
+        std::vector<BentoRect> givenRects;
         // §11, Connected: the card a side snap placed last, and the side it
         // was snapped to. It outlasts the snap: a full layout never gives it
         // up to an arrival, and laid out again past minimum sizes it keeps
@@ -650,6 +653,7 @@ private:
     // §11, Connected: each pane a divider or an edge resized keeps that width
     // for its application, beside `before`, the places the panes stood.
     void teachResizedPanes(const Session &session, const std::vector<BentoRect> &before);
+    bool resizeAloneByEdge(Session &session, KWin::EffectWindow *window); bool resizeAlone(Session &session, KWin::EffectWindow *window, double width);
     bool applySession(Session &session, bool activateLead, KWin::EffectWindow *focus = nullptr);
     void scheduleSettle();
     void settleSessions();
@@ -726,7 +730,7 @@ private:
     // The placement each output has already been given a second grace for. A
     // client that moves itself inside the grace reads as unsettled, so every
     // placement is asked for once more before the layout answers for it.
-    QHash<QString, quint64> m_settleRetries;
+    QHash<QString, quint64> m_settleRetries; QHash<const KWin::EffectWindow *, QElapsedTimer> m_refusingPanes; // larger than its place since
     QHash<QString, Session> m_sessions;
     QPointer<KWin::EffectWindow> m_interactionWindow;
     KWin::RectF m_interactionStart;

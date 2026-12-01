@@ -146,13 +146,55 @@ void DesktopStageController::handleWindowMoveResizeFinished(KWin::EffectWindow *
         syncZonesFromKde(source.value());
     } else if (resized) {
         const std::vector<BentoRect> before = source->rects;
-        adjustRail(source.value(), window, start,
-                        window->frameGeometry());
+        if (!resizeAloneByEdge(source.value(), window))
+            adjustRail(source.value(), window, start, window->frameGeometry());
         teachResizedPanes(source.value(), before);
     }
     if (settleAfterInteraction(sourceKey)) return;
     source = m_sessions.find(sourceKey);
     if (source != m_sessions.end() && applySession(source.value(), false)) scheduleSettle();
+}
+
+// §11, Connected: a card alone at its side has no pane across the room open
+// beside it, so no divider: its own edge sets its width, as the wheel does,
+// and it keeps its side.
+bool DesktopStageController::resizeAloneByEdge(Session &session, KWin::EffectWindow *window)
+{
+    if (!window || !resizeAlone(session, window, QRectF(window->frameGeometry()).width())) return false;
+    qInfo() << "Kadunce" << Revision << "gives" << logNameOf(window) << "a width of"
+            << QString::number(session.rects[0].width, 'f', 3) << "on" << session.outputName << "by its edge, standing alone";
+    return true;
+}
+
+// The card alone at `width` pixels wide, from its place, as resizeAloneByEdge
+// and its divider ask.
+bool DesktopStageController::resizeAlone(Session &session, KWin::EffectWindow *window, double width)
+{
+    KWin::LogicalOutput *output = outputForKey(session.outputName);
+    const int index = session.windows.indexOf(window);
+    if (!output || index < 0 || session.windows.size() != 1 || !session.placed || !window->window()
+        || index >= int(session.rects.size())) return false;
+    const KWin::Rect area = stageArea(output);
+    const auto pixels = sessionPixels(session, area);
+    if (area.width() <= 0 || index >= int(pixels.size()) || pixels[std::size_t(index)].width <= 0) return false;
+    if (std::abs(width - pixels[std::size_t(index)].width) < 1.0) return false;
+    const double share = session.rects[std::size_t(index)].width * width / pixels[std::size_t(index)].width;
+    Session plan = session;
+    const double span = area.width();
+    if (!bentoColumnsResize(*plan.placed, QPointer<KWin::EffectWindow>(window), share,
+            [span](const QPointer<KWin::EffectWindow> &held) {
+                return held && held->window() ? held->window()->minSize().width() / span : 0.0;
+            })) return false;
+    plan.side.reset();
+    plan.sideWindow.clear();
+    // Columns already resized read as the same columns, which keep the
+    // places they stood in; with none, they are placed at their new widths.
+    plan.rects.clear();
+    QList<QPointer<KWin::EffectWindow>> unshowable;
+    if (!planSession(plan, window, true, &unshowable) || !unshowable.isEmpty() || !plan.windows.contains(window))
+        return false;
+    session = plan;
+    return true;
 }
 
 QList<DesktopStageController::GrabRail> DesktopStageController::grabRails() const
@@ -202,6 +244,19 @@ QList<DesktopStageController::GrabRail> DesktopStageController::grabRails() cons
                 }
             }
         }
+        // §11, Connected: a card alone at its side takes a divider at the
+        // edge of the room open beside it, its width held there.
+        if (session.windows.size() == 1 && session.placed && session.rects.size() == 1 && session.windows[0]) {
+            const auto &a = session.rects[0];
+            const bool left = a.x > .002;
+            if (left || a.x + a.width < .998) {
+                const double boundary = left ? a.x : a.x + a.width;
+                const QPointF center(area.x() + boundary*area.width(), area.y() + (a.y + a.height/2)*area.height());
+                rails.append({session.outputName, 0, true, QRectF(center.x()-2, center.y()-21, 4, 42),
+                    QRectF(center.x()-16, area.y()+a.y*area.height(), 32, a.height*area.height()).intersected(area),
+                    false, -1, false, true});
+            }
+        }
         // Where lines between rows and columns meet, the middle grab comes
         // first, so its press is taken before either line's reach around it.
         // A single line held leaves the meeting, so the grab waits until it is
@@ -244,7 +299,7 @@ QList<DesktopStageController::GrabRail> DesktopStageController::grabRails() cons
         const auto &rect = drag.preview.rects[rail.index];
         const auto &row = drag.preview.rects[rail.both ? rail.rowIndex : rail.index];
         QPointF center = rail.pill.center();
-        if (rail.vertical) center.setX(drag.area.x()+(rect.x+rect.width)*drag.area.width());
+        if (rail.vertical) center.setX(drag.area.x()+(rail.alone && rect.x > .002 ? rect.x : rect.x+rect.width)*drag.area.width());
         if (!rail.vertical || rail.both) center.setY(drag.area.y()+(row.y+row.height)*drag.area.height());
         if (!rail.both) rail.pill.setSize(rail.vertical ? QSizeF(4,48) : QSizeF(48,4));
         rail.pill.moveCenter(center);
@@ -326,6 +381,13 @@ void DesktopStageController::updateRail(QPointF position)
     if (drag.rail.index >= static_cast<int>(pixels.size())) { finishRail(false); return; }
     const auto &place = pixels.at(std::size_t(drag.rail.index));
     const KWin::RectF start(place.x, place.y, place.width, place.height);
+    if (drag.rail.alone) {
+        const double dx = position.x() - drag.contact.x();
+        const bool left = drag.original.rects[0].x > .002;
+        (void)resizeAlone(drag.preview, window, std::max(1.0, place.width + (left ? -dx : dx)));
+        KWin::effects->addRepaintFull();
+        return;
+    }
     // The middle grab moves the line between columns, then the line between
     // rows, each from the pane's place, so one move does both.
     if (drag.rail.vertical || drag.rail.both) {
@@ -406,7 +468,12 @@ void DesktopStageController::finishRail(bool commit)
         m_applicationGuard.invalidate();
         Session &session = m_sessions[drag.rail.output];
         const std::vector<BentoRect> before = session.rects;
-        session.rects = std::move(drag.preview.rects);
+        if (drag.rail.alone) {
+            session = std::move(drag.preview); // its columns and side too
+            qInfo() << "Kadunce" << Revision << "gives the card alone on" << drag.rail.output << "a width of"
+                    << QString::number(session.rects.empty() ? 0.0 : session.rects[0].width, 'f', 3) << "by its divider";
+        }
+        else session.rects = std::move(drag.preview.rects);
         teachResizedPanes(session, before);
     }
     if (!settleAfterInteraction(drag.rail.output) && valid) {
@@ -452,6 +519,7 @@ bool DesktopStageController::setPaneShare(const QString &outputName, KWin::Effec
     b.x = left ? share : 0.0;
     session.rects[std::size_t(mine)] = a;
     session.rects[std::size_t(1 - mine)] = b;
+    session.givenRects = session.rects;
     if (session.placed && session.placed->columns.size() == 2) {
         bentoColumnsSetShare(*session.placed, left ? 0 : 1, share);
         bentoColumnsSetShare(*session.placed, left ? 1 : 0, 1.0 - share);

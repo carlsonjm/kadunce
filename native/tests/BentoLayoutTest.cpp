@@ -770,6 +770,17 @@ int main()
             require(bentoColumnsFill(under, 3) && bentoColumnsOpenRooms(under).empty(),
                 "A layout with every room filled still left some open");
         }
+        // A lone card narrowed to its natural width, with room open under it,
+        // takes an arrival beside it, and grows back over the room under it.
+        {
+            Columns narrow;
+            narrow.columns = {{{1, false}, {0, true}}};
+            narrow.alignRight = true;
+            bentoColumnsMakeNatural(narrow);
+            bentoColumnsSetShare(narrow, 0, 0.375);
+            require(bentoColumnsFill(narrow, 2) && shape(narrow) == std::vector<std::vector<int>>{{2}, {1}},
+                "An arrival took the room under a narrowed lone card rather than the room beside it");
+        }
 
         // Like a volume knob: turned slowly it catches at each stop and rests
         // there a notch; cranked it passes through.
@@ -816,6 +827,28 @@ int main()
         require(!bentoColumnsFromRects<int>({1, 2, 3},
                     {{0.0, 0.0, 1.0, 0.5}, {0.0, 0.5, 0.5, 0.5}, {0.5, 0.5, 0.5, 0.5}}),
             "A layout split across did read as columns");
+
+        // Columns at widths the person gave keep them: a card joining one
+        // leaves the split as it stood, not halves. Read without that, they
+        // carry no widths, as a layout laid out whole leaves them.
+        {
+            auto uneven = bentoColumnsFromRects<int>({1, 2},
+                {{0.0, 0.0, 0.392, 1.0}, {0.392, 0.0, 0.608, 1.0}}, true);
+            require(uneven.has_value(), "An uneven pair did not read as columns");
+            bentoColumnsJoin(*uneven, 3);
+            std::vector<int> held;
+            std::vector<BentoRect> places;
+            bentoColumnsLayout(*uneven, held, places);
+            double left = 0.0;
+            for (std::size_t i = 0; i < held.size(); ++i) if (held[i] == 1) left = places[i].width;
+            require(std::abs(left - 0.392) < .01, "A card joining an uneven pair laid it out at halves");
+            const auto even = bentoColumnsFromRects<int>({1, 2},
+                {{0.0, 0.0, 0.5, 1.0}, {0.5, 0.0, 0.5, 1.0}}, true);
+            require(even && even->shares.empty(), "An even pair read as given widths");
+            const auto whole = bentoColumnsFromRects<int>({1, 2},
+                {{0.0, 0.0, 0.62, 1.0}, {0.62, 0.0, 0.38, 1.0}});
+            require(whole && whole->shares.empty(), "Widths no person gave were kept");
+        }
 
         // A pick paired with the card in use on a 1900x980 stage: two even
         // columns, the pick on the right. A third widens to thirds, the first

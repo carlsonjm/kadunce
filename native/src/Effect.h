@@ -1600,9 +1600,9 @@ private:
     double m_carryWidth = 0.0;
     WheelWidthKnob m_carryKnob;
     QElapsedTimer m_carryWidthClock;
-    // The wheel was turned while held away from a monitor's edges, which
-    // then asks what the top edge would until the hand reaches a side.
-    bool m_carryWidthHeld = false;
+    // The wheel was turned held away from a monitor's edges (the top edge's ask until a side),
+    // or over a pane's own place, whose edges ask nothing until the hand leaves it.
+    bool m_carryWidthHeld = false, m_carryWidthInPlace = false;
     // Each release asks anew; a wait left from an earlier one gives up.
     int m_roomOfferAsk = 0;
     bool turnCarryWidth(int notches);

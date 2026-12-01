@@ -492,8 +492,13 @@ bool Effect::holdCarryWidth()
     const QPointF contact = KWin::effects->cursorPos();
     for (auto *o : KWin::effects->screens()) {
         if (!QRectF(o->geometry()).contains(contact)) continue;
-        if (!connectedOutputForDesktopStage(o) || carryEdgeAt(o, contact) || isPanelPoint(contact)) return false;
+        // Over its own place a pane is held there, edges or not.
+        const bool inPlace = m_carryPickup.contains(contact)
+            && m_desktopStage->holdsInPlacedColumns(o, m_carriedWindow);
+        if (!connectedOutputForDesktopStage(o) || (carryEdgeAt(o, contact) && !inPlace)
+            || (isPanelPoint(contact) && !inPlace)) return false;
         m_carryWidthHeld = true;
+        m_carryWidthInPlace = inPlace && carryEdgeAt(o, contact);
         m_carryWidthEdge = CarryWidthEdge::Top;
         m_carryWidth = 0.0;
         m_carryWidthClock.invalidate();
@@ -999,8 +1004,11 @@ void Effect::teachNaturalWidth(const KWin::EffectWindow *window, const KWin::Log
     m_naturalWidths.insert(key, std::round(width));
     widths.writeEntry(key, std::round(width));
     widths.sync();
-    qInfo() << "Kadunce" << Revision << "keeps" << naturalAppOf(window) << std::round(width)
-            << "px wide on displays" << output->geometry().width() << "px wide";
+    // Kept as a share of the work area, which a layout's panes, inside its
+    // outer gaps, stand at a few pixels narrower.
+    qInfo() << "Kadunce" << Revision << "keeps" << naturalAppOf(window) << "at" << QString::number(share, 'f', 3)
+            << "of the width," << std::round(width) << "px of a work area" << workAreaForCardStage(output).width()
+            << "px wide, on displays" << output->geometry().width() << "px wide";
 }
 
 bool Effect::outputCanOwnCards(const KWin::LogicalOutput *output) const
