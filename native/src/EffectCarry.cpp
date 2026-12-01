@@ -455,9 +455,16 @@ void Effect::handleWindowMoveResizeStarted(KWin::EffectWindow *window)
             m_carryPickup = QRectF(window->frameGeometry());
             QPointer<KWin::EffectWindow> guarded = window;
             if (m_carryRuntime->handoff.stage(window->window(), *source,
-                [this, saved = *source, fromBento] {
-                    return fromBento ? m_desktopStage->nativeCarrySourceValid(saved)
-                                     : cardCarrySourceValid(saved);
+                [this, saved = *source, fromBento, guarded] {
+                    const bool valid = fromBento ? m_desktopStage->nativeCarrySourceValid(saved)
+                                                 : cardCarrySourceValid(saved);
+                    // Said once: a carry whose source is lost is cancelled.
+                    if (!valid && guarded && m_lastEdgeEntryLog != QStringLiteral("lost")) {
+                        m_lastEdgeEntryLog = QStringLiteral("lost");
+                        qInfo() << "Kadunce" << Revision << "lost the carry of" << applicationIdentity(guarded) << ":"
+                                << (fromBento ? m_desktopStage->nativeCarrySourceChange(saved) : QStringLiteral("its card changed"));
+                    }
+                    return valid;
                 }, [this, guarded] { if (guarded) beginLegacyNativeMove(guarded); })) {
                 traceNativeMove(window, source->isDesktopWindow() ? "staged-ordinary" : "staged-card");
                 qInfo() << "Kadunce" << Revision << "carries" << applicationIdentity(window)

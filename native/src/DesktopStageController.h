@@ -165,6 +165,8 @@ public:
     [[nodiscard]] std::optional<PreparedCarrySource> prepareNativeCarrySource(KWin::EffectWindow *window) const;
     [[nodiscard]] bool nativeCarrySourceValid(const PreparedCarrySource &source) const;
     [[nodiscard]] QString nativeCarryRefusal(KWin::EffectWindow *window) const;
+    // What changed since `source` was prepared, for a carry that lost it.
+    [[nodiscard]] QString nativeCarrySourceChange(const PreparedCarrySource &source) const;
 
     [[nodiscard]] bool hasActiveSession() const;
     [[nodiscard]] bool ownsWindow(KWin::EffectWindow *window) const;

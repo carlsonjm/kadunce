@@ -66,6 +66,21 @@ std::optional<PreparedCarrySource> DesktopStageController::prepareNativeCarrySou
     return std::nullopt;
 }
 
+QString DesktopStageController::nativeCarrySourceChange(const PreparedCarrySource &source) const
+{
+    if (source.m_owner.lock() != m_carrySourceIdentity) return QStringLiteral("Bento was restarted");
+    const auto current = prepareNativeCarrySource(source.m_window);
+    if (!current) return nativeCarryRefusal(source.m_window) + QStringLiteral(" (no source now)");
+    if (current->m_desktopWindow != source.m_desktopWindow) return QStringLiteral("it joined or left a layout");
+    if (current->m_generation != source.m_generation)
+        return QStringLiteral("a layout changed: generation %1 -> %2").arg(source.m_generation).arg(current->m_generation);
+    if (current->m_outputGeometry != source.m_outputGeometry) return QStringLiteral("its display changed size");
+    if (current->m_restore.output != source.m_restore.output) return QStringLiteral("it changed display");
+    if (!(current->m_origin == source.m_origin))
+        return QStringLiteral("its origin changed: %1 -> %2").arg(source.m_origin.output, current->m_origin.output);
+    return QStringLiteral("nothing (valid)");
+}
+
 QString DesktopStageController::nativeCarryRefusal(KWin::EffectWindow *window) const
 {
     // The conditions of prepareNativeCarrySource that a pane can meet, named.
@@ -86,13 +101,13 @@ bool DesktopStageController::nativeCarrySourceValid(const PreparedCarrySource &s
 {
     if (source.m_owner.lock() != m_carrySourceIdentity) return false;
     const auto current = prepareNativeCarrySource(source.m_window);
-    if (current && source.m_desktopWindow && current->m_desktopWindow
-        && source.m_window->isUserMove()) {
-        // Native geometry/output may advance before deliberate entry. Identity,
-        // generation and the original output topology must remain unchanged.
+    if (current && source.m_desktopWindow && current->m_desktopWindow) {
+        // A window of the desktop belongs to no layout, so a layout changing
+        // elsewhere while it is carried, which advances the generation, takes
+        // nothing from it. Its native geometry may advance before deliberate
+        // entry; identity and its home display's topology must not change.
         auto *home = source.m_restore.output.data();
-        return current->m_generation == source.m_generation && home
-            && KWin::effects->screens().contains(home)
+        return home && KWin::effects->screens().contains(home)
             && home->geometry() == source.m_outputGeometry;
     }
     return current && current->m_origin == source.m_origin
