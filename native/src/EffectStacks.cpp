@@ -728,6 +728,24 @@ void Effect::toggleBento()
                     << logNameOf(right) << "for the key to pair them again";
         }
     }
+    // Two of a larger layout the key ended stand again, paired, at the widths
+    // they had in it, side by side; two stacked in one column stand as halves.
+    if (former.size() > 2) {
+        for (qsizetype i = 0; i < former.size(); ++i)
+            for (qsizetype j = i + 1; j < former.size(); ++j) {
+                KWin::EffectWindow *a = former.at(i).data(), *b = former.at(j).data();
+                if (!a || !b || a->isDeleted() || b->isDeleted()) continue;
+                const QRectF ra(a->frameGeometry()), rb(b->frameGeometry());
+                if (std::abs(ra.x() - rb.x()) < 1.0 || ra.width() + rb.width() <= 0.0) continue;
+                KWin::EffectWindow *left = ra.x() < rb.x() ? a : b;
+                const QRectF rl = left == a ? ra : rb, rr = left == a ? rb : ra;
+                const double share = std::round(rl.width() / (rl.width() + rr.width()) * 1000.0) / 1000.0;
+                KWin::EffectWindow *right = left == a ? b : a;
+                m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), share});
+                qInfo() << "Kadunce" << Revision << "keeps the split of" << logNameOf(left) << share << "beside"
+                        << logNameOf(right) << "from a layout of" << former.size() << "for the key to pair them";
+            }
+    }
     // Its panes are drawn where they stood until the card in use has grown
     // over them: left to the cards, each was undrawn from the layout's end,
     // the whole display wallpaper for a frame, and then the one in use grew
