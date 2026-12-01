@@ -830,7 +830,8 @@ bool DesktopStageController::transferNativeCarryToDesktop(
         const auto placement = prepareLocalPlacement(drop);
         if (!placement) return false;
         *drop.consumed = true;
-        if (!drop.side && drop.localTarget == drop.window) return true; // Already physically home.
+        // Already physically home, unless the wheel gave its column a new width.
+        if (!drop.side && drop.localTarget == drop.window && !drop.columnShare) return true;
         auto *session = sessionForOutput(drop.output);
         if (!session) return false;
         const auto pending = captureEvictions(*session, *placement);
