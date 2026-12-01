@@ -1793,14 +1793,19 @@ void DesktopStageController::restoreAllSessions()
 
 void DesktopStageController::relayAllSessions()
 {
-    if (m_interactionWindow) return;
+    if (m_interactionWindow) {
+        qInfo() << "Kadunce" << Revision << "could not lay a layout out again while" << logNameOf(m_interactionWindow) << "is moved";
+        return;
+    }
     bool placed = false;
     const QStringList keys = m_sessions.keys();
     for (const QString &key : keys) {
         // Re-found by key: placing one layout can reenter this controller.
         auto session = m_sessions.find(key);
         if (session == m_sessions.end() || session->applying) continue;
-        placed = applySession(session.value(), false) || placed;
+        const bool laid = applySession(session.value(), false);
+        if (!laid) qInfo() << "Kadunce" << Revision << "could not lay the layout on" << key << "out again";
+        placed = laid || placed;
     }
     if (placed) scheduleSettle();
 }
