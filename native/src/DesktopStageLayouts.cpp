@@ -457,6 +457,11 @@ bool DesktopStageController::planSession(Session &session,
                 session.placed = columns;
                 session.windows = QList<QPointer<KWin::EffectWindow>>(handles.cbegin(), handles.cend());
                 if (!same) session.rects = rects;
+                // §11, Connected: a card standing alone stands where it was
+                // given; joined by another, the columns place both.
+                if (handles.size() == 1 && session.aloneRect && handles.front() == session.aloneWindow)
+                    session.rects = {*session.aloneRect};
+                else { session.aloneRect.reset(); session.aloneWindow.clear(); }
                 session.zones.clear();
                 if (snapped) noteSnapped();
                 session.side.reset();
@@ -472,6 +477,8 @@ bool DesktopStageController::planSession(Session &session,
         }
         session.placed.reset();
     }
+    session.aloneRect.reset();
+    session.aloneWindow.clear();
     session.placeAlone = false;
     session.zones.clear();
     // §11, Connected: laid out whole, the layout keeps the snapped card at the

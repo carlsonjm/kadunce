@@ -290,7 +290,7 @@ Nothing is placed until the drop; another place or a cancel closes the room.
 | Change | Solo | Connected |
 | --- | --- | --- |
 | A picked card or new window | Becomes Active | One fills the display, two stand as halves, a third goes under the half holding fewest, never a third strip; full, the pane used longest ago yields |
-| A side snap | Takes its half's share; unpaired, the rest offers sleeping cards | Names a place: an edge's middle half beside, full height; its bottom quarter under, at that column's foot, its top quarter over; alone, it keeps that place as a layout of one, the wheel its width, its open room offering other cards |
+| A side snap | Takes its half's share; unpaired, the rest offers sleeping cards | Names a place: an edge's middle half beside, full height; its bottom quarter under, at that column's foot, its top quarter over; alone, it keeps a place of its own, any width and height, its open room offering other cards |
 | A dock launch | Opens Active | Names a place, as a side snap does |
 | A full layout | The arrival takes the smallest slot it fits | Auto-fill lays all out past minimum sizes, keeping a snapped card's side; else the fitting pane used longest ago yields, never that card |
 | A pane leaving | §7 | §7; only a snap's room reopens |
@@ -339,12 +339,12 @@ front.
 
 ### Leaving a Stack
 
-A member pulled down in Spread, or the Active card's `Meta+Shift+Down`, becomes
+A member pulled down in Spread, or the Active card's `Meta+Shift+U`, becomes
 a card just after the Stack, which keeps its place, order and selection; a
 front card gives way to its nearest neighbour. On Solo an Active card let go
 stays shown, the Stack waiting in Spread; on Connected the Active card and
 the Stack it left are laid out side by side, then the layout fills as `Meta+B`
-fills it. A pane's `Meta+Shift+Down` puts its next card in the slot, and the
+fills it. A pane's `Meta+Shift+U` puts its next card in the slot, and the
 card let go takes a pane of its own, else waits in Spread. A release that does
 not complete leaves the Stack unchanged.
 
@@ -359,7 +359,7 @@ workspace goes whole (§8, §9).
 | Minimizing | A sleeping card | Waking it: into its place while its layout stands |
 | An arrival taking its slot | A card in Spread | Itself, when the arrival leaves; called meanwhile, it takes its slot back |
 | The top edge or `Meta+Shift+Up` | The card filling the display | `Meta+Shift+Down`, after the key; else `Meta+B`, a Stack or an edge |
-| A pull down in Spread or `Meta+Shift+Down` | A card, or a pane of its own | Calling it forward, or a drop |
+| A pull down in Spread or `Meta+Shift+U` | A card, or a pane of its own | Calling it forward, or a drop |
 | `Meta+Shift+Left` or `Right` past the edge | A card on the display beside | The same keys back: the side it left |
 | `Meta+Ctrl+Shift+Left` or `Right`, or Table | A card on that workspace | The same keys, or Table |
 | The bottom edge or `Meta+Shift+Backspace` | A window on the Plasma desktop | A snap at the top or a side edge |

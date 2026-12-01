@@ -561,12 +561,25 @@ void Effect::runKeyAction(KeyAction action)
     case KeyAction::Deeper: stepKeyLadder(1); break;
     case KeyAction::LetGo:
         if (m_stackScrubByKeys) stepKeyLadder(-1);
-        else if (m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Spread)
+        else if (KWin::EffectWindow *focused = KWin::effects->activeWindow();
+                 focused && m_desktopStage->managesWindow(focused)) {
+            // Standing alone it steps down its side; in a layout it leaves it,
+            // and only Meta+Shift+U takes a card out of its Stack.
+            if (const auto place = m_desktopStage->aloneRectOf(focused)) {
+                if (const auto lower = loneRectStepped(*place, true))
+                    (void)m_desktopStage->placeAloneAt(focused, *lower, "by the keys");
+            } else if (m_cardStage->paneStack(focused).isEmpty()) {
+                letPaneGo();
+            }
+        }
+        break;
+    case KeyAction::Unstack:
+        if (m_cardStage->isActive() && m_cardStage->presentation() == CardPresentation::Spread)
             (void)m_cardStage->pullOutSelected();
         else if (KWin::EffectWindow *focused = KWin::effects->activeWindow();
-                 focused && m_desktopStage->managesWindow(focused))
-            letPaneGo();
-        else letActiveCardGo();
+                 focused && m_desktopStage->managesWindow(focused)) {
+            if (!m_cardStage->paneStack(focused).isEmpty()) letPaneGo();
+        } else letActiveCardGo();
         break;
     case KeyAction::DividerLeft: moveDividerByKey(-1); break;
     case KeyAction::DividerRight: moveDividerByKey(1); break;
@@ -690,9 +703,14 @@ void Effect::carryToward(KeyDirection direction)
             }
             return;
         }
-        // With open room toward that edge, it moves there, as a side snap
-        // would place it.
-        if (connectedOutputForDesktopStage(output)
+        // Standing alone it takes the same place at that side, its corner
+        // or its half, as long as it is not there already.
+        if (const auto place = m_desktopStage->aloneRectOf(focused); place && rects.isEmpty()) {
+            BentoRect there = *place;
+            there.x = right ? 1.0 - there.width : 0.0;
+            if (std::abs(there.x - place->x) > 0.004
+                && m_desktopStage->placeAloneAt(focused, there, "by the keys")) return;
+        } else if (connectedOutputForDesktopStage(output)
             && keyRoomToward(QRectF(focused->frameGeometry()), QRectF(output->geometry()), direction)
             && m_desktopStage->placePaneBySide(focused, output, BentoSidePlacement{right, true, true})) {
             qInfo() << "Kadunce" << Revision << "placed" << logNameOf(focused)
@@ -863,6 +881,12 @@ void Effect::fillPaneByKeys()
     KWin::LogicalOutput *output = pane ? pane->screen() : nullptr;
     if (!pane || !output || !m_desktopStage->managesWindow(pane)) return;
     SessionScope scope(this, m_scopedSession, stageKeyOf(pane));
+    // Standing alone it first steps up its side, to its half, then its top
+    // corner; only from there does it stand whole.
+    if (const auto place = m_desktopStage->aloneRectOf(pane)) {
+        if (const auto higher = loneRectStepped(*place, false);
+            higher && m_desktopStage->placeAloneAt(pane, *higher, "by the keys")) return;
+    }
     const QRectF drawn(pane->frameGeometry());
     const bool right = drawn.center().x() > QRectF(output->geometry()).center().x();
     m_cardStage->setActiveWidth(pane, 1.0);
@@ -892,10 +916,8 @@ void Effect::unfillByKeys()
     KWin::LogicalOutput *output = card ? card->screen() : nullptr;
     const auto left = card ? m_leftLayouts.constFind(card) : m_leftLayouts.cend();
     if (!card || !output || left == m_leftLayouts.cend() || !m_aloneOnPurpose.contains(card)) {
-        // Not made whole by the keys: in front of a Stack, it leaves it.
-        if (card && m_cardStage->stackFrontToBack(card).size() > 1) letActiveCardGo();
-        else qInfo() << "Kadunce" << Revision << "has no place to put" << (card ? logNameOf(card) : QString())
-                     << "back in by the keys";
+        qInfo() << "Kadunce" << Revision << "has no place to put" << (card ? logNameOf(card) : QString())
+                << "back in by the keys";
         return;
     }
     const bool right = left->right;
