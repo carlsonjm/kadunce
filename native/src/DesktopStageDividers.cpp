@@ -146,13 +146,45 @@ void DesktopStageController::handleWindowMoveResizeFinished(KWin::EffectWindow *
         syncZonesFromKde(source.value());
     } else if (resized) {
         const std::vector<BentoRect> before = source->rects;
-        adjustRail(source.value(), window, start,
-                        window->frameGeometry());
+        if (!resizeAloneByEdge(source.value(), window))
+            adjustRail(source.value(), window, start, window->frameGeometry());
         teachResizedPanes(source.value(), before);
     }
     if (settleAfterInteraction(sourceKey)) return;
     source = m_sessions.find(sourceKey);
     if (source != m_sessions.end() && applySession(source.value(), false)) scheduleSettle();
+}
+
+// §11, Connected: a card alone at its side has no pane across the room open
+// beside it, so no divider: its own edge sets its width, as the wheel does,
+// and it keeps its side.
+bool DesktopStageController::resizeAloneByEdge(Session &session, KWin::EffectWindow *window)
+{
+    KWin::LogicalOutput *output = outputForKey(session.outputName);
+    const int index = session.windows.indexOf(window);
+    if (!output || index < 0 || session.windows.size() != 1 || !session.placed || !window->window()
+        || index >= int(session.rects.size())) return false;
+    const KWin::Rect area = stageArea(output);
+    const auto pixels = sessionPixels(session, area);
+    if (area.width() <= 0 || index >= int(pixels.size()) || pixels[std::size_t(index)].width <= 0) return false;
+    const double width = QRectF(window->frameGeometry()).width();
+    if (std::abs(width - pixels[std::size_t(index)].width) < 1.0) return false;
+    const double share = session.rects[std::size_t(index)].width * width / pixels[std::size_t(index)].width;
+    Session plan = session;
+    const double span = area.width();
+    if (!bentoColumnsResize(*plan.placed, QPointer<KWin::EffectWindow>(window), share,
+            [span](const QPointer<KWin::EffectWindow> &held) {
+                return held && held->window() ? held->window()->minSize().width() / span : 0.0;
+            })) return false;
+    plan.side.reset();
+    plan.sideWindow.clear();
+    QList<QPointer<KWin::EffectWindow>> unshowable;
+    if (!planSession(plan, window, true, &unshowable) || !unshowable.isEmpty() || !plan.windows.contains(window))
+        return false;
+    session = plan;
+    qInfo() << "Kadunce" << Revision << "gives" << logNameOf(window) << QString::number(share, 'f', 3)
+            << "of the width on" << session.outputName << "by its edge, standing alone";
+    return true;
 }
 
 QList<DesktopStageController::GrabRail> DesktopStageController::grabRails() const

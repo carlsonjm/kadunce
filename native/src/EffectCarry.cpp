@@ -525,7 +525,7 @@ void Effect::endNativeCarryPresentation()
     syncNotesPause();
     m_stackLeanTo = false; m_stackLeanFrom = 0.0; m_stackLeanClock.invalidate();
     m_carryWidthEdge = CarryWidthEdge::None; m_carryWidth = 0.0; m_carryWidthClock.invalidate();
-    m_carryWidthHeld = false;
+    m_carryWidthHeld = m_carryWidthInPlace = false;
     m_carryCardEntryOutput.clear(); m_carryCardExitOutput.clear();
     m_carryStackOnto.clear(); m_paneStackAim.clear(); m_paneStackDwell.stop();
     m_carryPlacePane.clear(); m_carryPanePlace.reset(); m_carryMapOutput.clear(); m_carryPlaceWhole = m_carryPlaceAcross = false;
@@ -749,6 +749,10 @@ void Effect::updateNativeCarryDestination(QPointF contact)
     const bool local = target->name() == handoff.source()->origin().output;
     const bool tablet = isTabletOutput(target);
     auto edge = carryEdgeAt(target, contact);
+    // A pane whose wheel was turned over its own place, which reaches into
+    // the top band and often a side's, is resized there until it leaves it.
+    if (m_carryWidthInPlace && !m_carryPickup.contains(contact)) m_carryWidthInPlace = false;
+    if (m_carryWidthInPlace) edge.reset();
     // §11, Connected: a wheel turned while held away from the edges asks what
     // the top edge would, until the hand reaches a side or leaves the
     // monitors; on another display it is asked of the arrival below.

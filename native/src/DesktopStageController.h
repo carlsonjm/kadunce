@@ -653,6 +653,7 @@ private:
     // §11, Connected: each pane a divider or an edge resized keeps that width
     // for its application, beside `before`, the places the panes stood.
     void teachResizedPanes(const Session &session, const std::vector<BentoRect> &before);
+    bool resizeAloneByEdge(Session &session, KWin::EffectWindow *window);
     bool applySession(Session &session, bool activateLead, KWin::EffectWindow *focus = nullptr);
     void scheduleSettle();
     void settleSessions();

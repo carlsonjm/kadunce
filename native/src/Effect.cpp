@@ -685,6 +685,7 @@ Effect::Effect()
     };
     m_carryRuntime->letGo = [this] { m_stackScrubLetGo = m_stackScrub.active(); };
     m_carryRuntime->wheeled = [this](int notches) {
+        if (!m_stackScrub.active() && !m_stackScrubArmed && !m_carryWidthHeld && m_carryPickup.contains(KWin::effects->cursorPos())) (void)holdCarryWidth(); // a pane over its own place, top band or not
         if (!m_stackScrub.active() && m_carryWidthEdge != CarryWidthEdge::None)
             return turnCarryWidth(notches);
         if (!m_stackScrub.active() && !m_stackScrubArmed && holdCarryWidth())

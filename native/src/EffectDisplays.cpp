@@ -492,8 +492,13 @@ bool Effect::holdCarryWidth()
     const QPointF contact = KWin::effects->cursorPos();
     for (auto *o : KWin::effects->screens()) {
         if (!QRectF(o->geometry()).contains(contact)) continue;
-        if (!connectedOutputForDesktopStage(o) || carryEdgeAt(o, contact) || isPanelPoint(contact)) return false;
+        // Over its own place a pane is held there, edges or not.
+        const bool inPlace = m_carryPickup.contains(contact)
+            && m_desktopStage->holdsInPlacedColumns(o, m_carriedWindow);
+        if (!connectedOutputForDesktopStage(o) || (carryEdgeAt(o, contact) && !inPlace)
+            || (isPanelPoint(contact) && !inPlace)) return false;
         m_carryWidthHeld = true;
+        m_carryWidthInPlace = inPlace && carryEdgeAt(o, contact);
         m_carryWidthEdge = CarryWidthEdge::Top;
         m_carryWidth = 0.0;
         m_carryWidthClock.invalidate();
