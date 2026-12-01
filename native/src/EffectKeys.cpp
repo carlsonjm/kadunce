@@ -100,6 +100,7 @@ void Effect::releaseKeysWorkArea()
     m_keysWorkAreas.clear();
     m_cardStage->followWorkArea(true);
     forEachDisplayStage([](CardStageController &stage) { stage.followWorkArea(true); });
+    m_desktopStage->followWorkArea();
 }
 
 bool Effect::keyboardTypesIntoForCardStage(

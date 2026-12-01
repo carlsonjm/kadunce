@@ -206,6 +206,9 @@ public:
     // panes changes. A layout being placed, or a pane in a person's hands,
     // waits for its own next placement.
     void relayAllSessions();
+    // Each layout laid out in room the panels have since changed is laid
+    // out again in the room there is now.
+    void followWorkArea();
     // §11, Every display: a display holding its own cards begins its layout
     // with every window there, `preferred` shown first. False when it already
     // has one or has nothing to show.
@@ -483,6 +486,9 @@ private:
         // as given while that card stands alone, whatever its columns say.
         QPointer<KWin::EffectWindow> aloneWindow;
         std::optional<BentoRect> aloneRect;
+        // The room the panes were last laid out in, so a panel taking or
+        // giving room after them lays them out again (followWorkArea).
+        std::optional<KWin::Rect> laidArea;
         quint64 applicationToken = 0;
     };
     // Each pane's rectangle as it stands now: KWin's zones where the session
