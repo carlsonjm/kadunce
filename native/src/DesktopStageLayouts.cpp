@@ -352,7 +352,15 @@ bool DesktopStageController::planSession(Session &session,
                 for (const auto &window : std::as_const(owned))
                     whole = whole && (window == (snapped ? session.sideWindow : flowArrival)
                                       || session.windows.contains(window));
-                if (whole && !standing.empty()) columns = bentoColumnsFromRects(standing, standingRects);
+                if (whole && !standing.empty()) {
+                    const bool given = session.givenRects.size() == session.rects.size()
+                        && std::equal(session.rects.cbegin(), session.rects.cend(), session.givenRects.cbegin(),
+                                      [](const BentoRect &a, const BentoRect &b) {
+                                          return std::abs(a.x - b.x) < 1e-6 && std::abs(a.width - b.width) < 1e-6
+                                              && std::abs(a.y - b.y) < 1e-6 && std::abs(a.height - b.height) < 1e-6;
+                                      });
+                    columns = bentoColumnsFromRects(standing, standingRects, given);
+                }
                 // Any other shape is dealt into columns first, so a snap on a
                 // Connected display always names a place.
                 if (whole && !standing.empty() && !columns) columns = bentoColumnsDealt(standing);

@@ -452,6 +452,7 @@ bool DesktopStageController::setPaneShare(const QString &outputName, KWin::Effec
     b.x = left ? share : 0.0;
     session.rects[std::size_t(mine)] = a;
     session.rects[std::size_t(1 - mine)] = b;
+    session.givenRects = session.rects;
     if (session.placed && session.placed->columns.size() == 2) {
         bentoColumnsSetShare(*session.placed, left ? 0 : 1, share);
         bentoColumnsSetShare(*session.placed, left ? 1 : 0, 1.0 - share);

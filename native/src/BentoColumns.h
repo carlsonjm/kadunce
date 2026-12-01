@@ -329,7 +329,7 @@ template<class Handle>
 // filling the display between them. Nothing else is a row of columns.
 template<class Handle>
 [[nodiscard]] std::optional<BentoColumns<Handle>> bentoColumnsFromRects(
-    const std::vector<Handle> &handles, const std::vector<BentoRect> &rects)
+    const std::vector<Handle> &handles, const std::vector<BentoRect> &rects, bool keepWidths = false)
 {
     if (handles.empty() || handles.size() != rects.size()) return std::nullopt;
     constexpr double tolerance = .02;
@@ -359,9 +359,10 @@ template<class Handle>
     }
     if (std::abs(expectY - 1.0) > tolerance || std::abs(expectX - 1.0) > tolerance)
         return std::nullopt;
-    // Columns standing at uneven widths, as a divider or the key's kept split
-    // left them, keep those widths as shares: read as even, a card joining
-    // one laid the layout out again at halves.
+    // With `keepWidths`, columns standing at widths the person gave them, as
+    // the key's kept split leaves them, keep those widths as shares: read as
+    // even, a card joining one laid the layout out again at halves.
+    if (!keepWidths) return layout;
     std::vector<double> widths;
     double x = -1.0;
     for (const std::size_t i : order)

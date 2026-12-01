@@ -459,6 +459,9 @@ private:
         // pane leaving opens its room, an arrival fills open room, and one
         // with no room to fill lays the whole layout out again.
         std::optional<BentoPlacedColumns> placed;
+        // The panes as a split the person gave left them (setPaneShare); a
+        // flow reading columns from panes still standing so keeps those widths.
+        std::vector<BentoRect> givenRects;
         // §11, Connected: the card a side snap placed last, and the side it
         // was snapped to. It outlasts the snap: a full layout never gives it
         // up to an arrival, and laid out again past minimum sizes it keeps

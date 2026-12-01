@@ -817,11 +817,12 @@ int main()
                     {{0.0, 0.0, 1.0, 0.5}, {0.0, 0.5, 0.5, 0.5}, {0.5, 0.5, 0.5, 0.5}}),
             "A layout split across did read as columns");
 
-        // Columns at uneven widths keep them: a card joining one leaves the
-        // split as it stood, not halves.
+        // Columns at widths the person gave keep them: a card joining one
+        // leaves the split as it stood, not halves. Read without that, they
+        // carry no widths, as a layout laid out whole leaves them.
         {
             auto uneven = bentoColumnsFromRects<int>({1, 2},
-                {{0.0, 0.0, 0.392, 1.0}, {0.392, 0.0, 0.608, 1.0}});
+                {{0.0, 0.0, 0.392, 1.0}, {0.392, 0.0, 0.608, 1.0}}, true);
             require(uneven.has_value(), "An uneven pair did not read as columns");
             bentoColumnsJoin(*uneven, 3);
             std::vector<int> held;
@@ -831,8 +832,11 @@ int main()
             for (std::size_t i = 0; i < held.size(); ++i) if (held[i] == 1) left = places[i].width;
             require(std::abs(left - 0.392) < .01, "A card joining an uneven pair laid it out at halves");
             const auto even = bentoColumnsFromRects<int>({1, 2},
-                {{0.0, 0.0, 0.5, 1.0}, {0.5, 0.0, 0.5, 1.0}});
+                {{0.0, 0.0, 0.5, 1.0}, {0.5, 0.0, 0.5, 1.0}}, true);
             require(even && even->shares.empty(), "An even pair read as given widths");
+            const auto whole = bentoColumnsFromRects<int>({1, 2},
+                {{0.0, 0.0, 0.62, 1.0}, {0.62, 0.0, 0.38, 1.0}});
+            require(whole && whole->shares.empty(), "Widths no person gave were kept");
         }
 
         // A pick paired with the card in use on a 1900x980 stage: two even
