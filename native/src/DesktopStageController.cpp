@@ -291,7 +291,19 @@ std::optional<QRectF> DesktopStageController::openRoomOn(KWin::LogicalOutput *ou
 {
     const Session *session = output ? sessionForOutput(output) : nullptr;
     if (!session || !session->placed) return std::nullopt;
-    const auto rooms = bentoColumnsOpenRooms(*session->placed);
+    std::vector<BentoRect> rooms = bentoColumnsOpenRooms(*session->placed);
+    // §11, Connected: a card standing alone at a place of its own leaves
+    // whatever room it does not take, not what its column says. Beside it at
+    // full height that is the wider side; a card in a corner leaves no
+    // column open.
+    if (session->aloneRect && session->windows.size() == 1 && session->aloneWindow == session->windows.first()) {
+        const BentoRect &place = *session->aloneRect;
+        const double before = place.x, after = 1.0 - place.x - place.width;
+        rooms.clear();
+        if (place.height > 0.999 && std::max(before, after) > 0.05)
+            rooms.push_back(before >= after ? BentoRect{0.0, 0.0, before, 1.0}
+                                            : BentoRect{place.x + place.width, 0.0, after, 1.0});
+    }
     if (rooms.empty()) return std::nullopt;
     const KWin::Rect area = stageArea(output);
     const auto pixels = makePixelBentoLayout(rooms, area.x(), area.y(), area.width(), area.height());
