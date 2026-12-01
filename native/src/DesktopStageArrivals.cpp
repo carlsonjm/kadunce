@@ -720,6 +720,7 @@ std::optional<DesktopStageController::Session> DesktopStageController::prepareLo
         if (!resized) return std::nullopt;
         plan.side.reset();
         plan.sideWindow.clear();
+        plan.rects.clear(); // read as the same columns, they would keep their old places
         QList<QPointer<KWin::EffectWindow>> unshowable;
         if (!planSession(plan, drop.window, true, &unshowable) || !unshowable.isEmpty()
             || !plan.windows.contains(drop.window)) return std::nullopt;

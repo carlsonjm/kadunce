@@ -255,7 +255,7 @@ public:
     // whether four panes meet so the row line runs on both sides, and `pill`
     // its round plate.
     struct GrabRail { QString output; int index; bool vertical; QRectF pill; QRectF hitArea;
-        bool both = false; int rowIndex = -1; bool wholeRow = false; };
+        bool both = false; int rowIndex = -1; bool wholeRow = false; bool alone = false; };
     QList<GrabRail> grabRails() const;
     // Why the layout on `output` draws no dividers, for the workspace
     // context; empty when nothing withholds them.
@@ -653,7 +653,7 @@ private:
     // §11, Connected: each pane a divider or an edge resized keeps that width
     // for its application, beside `before`, the places the panes stood.
     void teachResizedPanes(const Session &session, const std::vector<BentoRect> &before);
-    bool resizeAloneByEdge(Session &session, KWin::EffectWindow *window);
+    bool resizeAloneByEdge(Session &session, KWin::EffectWindow *window); bool resizeAlone(Session &session, KWin::EffectWindow *window, double width);
     bool applySession(Session &session, bool activateLead, KWin::EffectWindow *focus = nullptr);
     void scheduleSettle();
     void settleSessions();

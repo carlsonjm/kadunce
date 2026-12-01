@@ -739,7 +739,7 @@ void Effect::toggleBento()
                 if (std::abs(ra.x() - rb.x()) < 1.0 || ra.width() + rb.width() <= 0.0) continue;
                 KWin::EffectWindow *left = ra.x() < rb.x() ? a : b;
                 const QRectF rl = left == a ? ra : rb, rr = left == a ? rb : ra;
-                const double share = std::round(rl.width() / (rl.width() + rr.width()) * 1000.0) / 1000.0;
+                const double share = std::round(((rl.right() + rr.left()) / 2.0 - rl.left()) / (rr.right() - rl.left()) * 1000.0) / 1000.0; // the divider's middle, gap and all
                 KWin::EffectWindow *right = left == a ? b : a;
                 m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), share});
                 qInfo() << "Kadunce" << Revision << "keeps the split of" << logNameOf(left) << share << "beside"
