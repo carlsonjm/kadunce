@@ -1734,17 +1734,15 @@ void Effect::animateBentoLayout(KWin::LogicalOutput *output,
     const QList<QPointer<KWin::EffectWindow>> &windows,
     const QList<QRectF> &from, const QList<QRectF> &to)
 {
-    // Two side by side keep the split they last stood at, however their pair
-    // ends after, so Meta+B pairs them again as they last were.
+    // Two side by side at a split the person gave keep it, however their
+    // pair ends after, so Meta+B pairs them again at it. A split only laid
+    // out (halves, or the widths their apps want) teaches nothing.
     if (output && windows.size() == 2 && to.size() == 2 && windows[0] && windows[1]
         && std::abs(to[0].x() - to[1].x()) >= 1.0) {
         const int l = to[0].x() < to[1].x() ? 0 : 1;
         KWin::EffectWindow *left = windows[l].data(), *right = windows[1 - l].data();
-        const std::optional<double> placed = m_desktopStage->paneShare(output->name(), left);
-        const double span = to[1 - l].right() - to[l].left();
-        if (placed || span > 0)
-            m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), placed ? *placed
-                : std::round(((to[l].right() + to[1 - l].left()) / 2.0 - to[l].left()) / span * 1000.0) / 1000.0});
+        if (const std::optional<double> given = m_desktopStage->givenPaneShare(output->name(), left))
+            m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), *given});
     }
     // A layout on a desktop not shown settles without being watched.
     if (!scopedToCurrent()) return;

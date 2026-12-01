@@ -274,6 +274,8 @@ public:
     bool setPaneShare(const QString &outputName, KWin::EffectWindow *window, double share);
     // The share of the width `window`'s pane has in its layout there.
     [[nodiscard]] std::optional<double> paneShare(const QString &outputName, KWin::EffectWindow *window) const;
+    // The pane's share while its layout stands at widths the person gave it.
+    [[nodiscard]] std::optional<double> givenPaneShare(const QString &outputName, KWin::EffectWindow *window) const;
     // The host's choice between drawn zones and filling changed: every layout
     // on a display without cards is laid out again under it.
     void zoneModeChanged();

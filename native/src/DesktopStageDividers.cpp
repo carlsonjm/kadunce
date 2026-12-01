@@ -512,7 +512,20 @@ void DesktopStageController::finishRail(bool commit)
             qInfo() << "Kadunce" << Revision << "gives the card alone on" << drag.rail.output << "a width of"
                     << QString::number(session.rects.empty() ? 0.0 : session.rects[0].width, 'f', 3) << "by its divider";
         }
-        else session.rects = std::move(drag.preview.rects);
+        else {
+            session.rects = std::move(drag.preview.rects);
+            // The widths the person gave stay theirs: a card joining after
+            // reads them as the columns' shares, not as even columns.
+            session.givenRects = session.rects;
+            if (session.placed)
+                for (std::size_t c = 0; c < session.placed->columns.size(); ++c)
+                    for (const auto &slot : session.placed->columns[c]) {
+                        const int i = slot.open ? -1 : session.windows.indexOf(slot.window);
+                        if (i < 0 || i >= int(session.rects.size())) continue;
+                        bentoColumnsSetShare(*session.placed, c, session.rects[std::size_t(i)].width);
+                        break;
+                    }
+        }
         teachResizedPanes(session, before);
     }
     if (!settleAfterInteraction(drag.rail.output) && valid) {
@@ -520,6 +533,17 @@ void DesktopStageController::finishRail(bool commit)
         if (session != m_sessions.end() && applySession(session.value(), false)) scheduleSettle();
     }
     KWin::effects->addRepaintFull();
+}
+
+std::optional<double> DesktopStageController::givenPaneShare(const QString &outputName, KWin::EffectWindow *window) const
+{
+    const auto found = m_sessions.constFind(outputName);
+    if (found == m_sessions.cend() || found->givenRects.size() != found->rects.size()) return std::nullopt;
+    for (std::size_t i = 0; i < found->rects.size(); ++i) {
+        const BentoRect &a = found->rects[i], &b = found->givenRects[i];
+        if (std::abs(a.x - b.x) > 1e-6 || std::abs(a.width - b.width) > 1e-6) return std::nullopt;
+    }
+    return paneShare(outputName, window);
 }
 
 std::optional<double> DesktopStageController::paneShare(const QString &outputName, KWin::EffectWindow *window) const
