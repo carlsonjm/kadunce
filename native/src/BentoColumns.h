@@ -359,6 +359,18 @@ template<class Handle>
     }
     if (std::abs(expectY - 1.0) > tolerance || std::abs(expectX - 1.0) > tolerance)
         return std::nullopt;
+    // Columns standing at uneven widths, as a divider or the key's kept split
+    // left them, keep those widths as shares: read as even, a card joining
+    // one laid the layout out again at halves.
+    std::vector<double> widths;
+    double x = -1.0;
+    for (const std::size_t i : order)
+        if (x < 0 || std::abs(rects[i].x - x) > tolerance) { x = rects[i].x; widths.push_back(rects[i].width); }
+    const double even = 1.0 / double(widths.size());
+    if (widths.size() > 1 && std::any_of(widths.cbegin(), widths.cend(),
+            [even, tolerance](double w) { return std::abs(w - even) > tolerance; }))
+        for (std::size_t c = 0; c < layout.columns.size() && c < widths.size(); ++c)
+            if (!layout.columns[c].empty()) layout.shares.push_back({layout.columns[c].front().window, widths[c]});
     return layout;
 }
 // Room left beside natural columns narrower than this goes to them rather
