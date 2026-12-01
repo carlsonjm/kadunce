@@ -730,7 +730,7 @@ private:
     // The placement each output has already been given a second grace for. A
     // client that moves itself inside the grace reads as unsettled, so every
     // placement is asked for once more before the layout answers for it.
-    QHash<QString, quint64> m_settleRetries;
+    QHash<QString, quint64> m_settleRetries; QHash<const KWin::EffectWindow *, QElapsedTimer> m_refusingPanes; // larger than its place since
     QHash<QString, Session> m_sessions;
     QPointer<KWin::EffectWindow> m_interactionWindow;
     KWin::RectF m_interactionStart;

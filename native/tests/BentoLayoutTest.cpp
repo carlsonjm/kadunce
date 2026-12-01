@@ -770,6 +770,17 @@ int main()
             require(bentoColumnsFill(under, 3) && bentoColumnsOpenRooms(under).empty(),
                 "A layout with every room filled still left some open");
         }
+        // A lone card narrowed to its natural width, with room open under it,
+        // takes an arrival beside it, and grows back over the room under it.
+        {
+            Columns narrow;
+            narrow.columns = {{{1, false}, {0, true}}};
+            narrow.alignRight = true;
+            bentoColumnsMakeNatural(narrow);
+            bentoColumnsSetShare(narrow, 0, 0.375);
+            require(bentoColumnsFill(narrow, 2) && shape(narrow) == std::vector<std::vector<int>>{{2}, {1}},
+                "An arrival took the room under a narrowed lone card rather than the room beside it");
+        }
 
         // Like a volume knob: turned slowly it catches at each stop and rests
         // there a notch; cranked it passes through.

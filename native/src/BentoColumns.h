@@ -184,6 +184,20 @@ void bentoColumnsPlace(BentoColumns<Handle> &layout, const Handle &window,
 template<class Handle>
 bool bentoColumnsFill(BentoColumns<Handle> &layout, const Handle &window)
 {
+    // A lone column standing narrower than the display leaves the room beside
+    // it, which an arrival takes before room open under that column's card:
+    // the card there grows back over it.
+    if (layout.columns.size() == 1 && layout.natural) {
+        double total = 0.0;
+        for (const double width : bentoColumnsWidths(layout)) total += width;
+        if (total < .9) {
+            std::erase_if(layout.columns.front(), [](const auto &slot) { return slot.open; });
+            if (layout.columns.front().empty()) {
+                layout.columns.front().push_back({window, false});
+                return true;
+            }
+        }
+    }
     for (auto &column : layout.columns)
         for (auto &slot : column)
             if (slot.open) { slot = {window, false}; return true; }
