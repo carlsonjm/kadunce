@@ -1004,8 +1004,11 @@ void Effect::teachNaturalWidth(const KWin::EffectWindow *window, const KWin::Log
     m_naturalWidths.insert(key, std::round(width));
     widths.writeEntry(key, std::round(width));
     widths.sync();
-    qInfo() << "Kadunce" << Revision << "keeps" << naturalAppOf(window) << std::round(width)
-            << "px wide on displays" << output->geometry().width() << "px wide";
+    // Kept as a share of the work area, which a layout's panes, inside its
+    // outer gaps, stand at a few pixels narrower.
+    qInfo() << "Kadunce" << Revision << "keeps" << naturalAppOf(window) << "at" << QString::number(share, 'f', 3)
+            << "of the width," << std::round(width) << "px of a work area" << workAreaForCardStage(output).width()
+            << "px wide, on displays" << output->geometry().width() << "px wide";
 }
 
 bool Effect::outputCanOwnCards(const KWin::LogicalOutput *output) const
