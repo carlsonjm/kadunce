@@ -173,6 +173,16 @@ int main()
             require(planEdgeEntry(placed) == (named ? EdgeEntryOutcome::PairIntoBento
                                                     : EdgeEntryOutcome::MakeActive),
                 "A Connected side snap of a desktop window changed meaning");
+            // The way back: a window of the desktop shown, with no Active
+            // card to pair with, takes the place alone.
+            placed.carriedIsCard = false;
+            require(planEdgeEntry(placed) == (named ? EdgeEntryOutcome::PairIntoBento
+                                                    : EdgeEntryOutcome::PlaceAlone),
+                "A Connected side snap from the desktop found no way back");
+            placed.placesAlone = false;
+            require(planEdgeEntry(placed) == (named ? EdgeEntryOutcome::PairIntoBento
+                                                    : EdgeEntryOutcome::MakeActive),
+                "A side snap from the desktop placed alone off Connected");
         }
     }
     {

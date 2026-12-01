@@ -899,6 +899,7 @@ void Effect::updateNativeCarryDestination(QPointF contact)
             .carriedEligible = isCardWindow(m_carriedWindow),
             .partnerNamed = partner != nullptr,
             .carriedIsActive = m_cardStage->activeCardIdentity() == m_carriedWindow,
+            .carriedIsCard = m_cardStage->liveCardIndex(m_carriedWindow) >= 0,
             .placesAlone = tablet && connectedForCardStage(),
         });
         QPointer<KWin::EffectWindow> carried = m_carriedWindow;

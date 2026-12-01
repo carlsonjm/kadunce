@@ -54,6 +54,9 @@ struct EdgeEntryRequest {
     // own partner, so this is false when the walk found only the carried card.
     bool partnerNamed = false;
     bool carriedIsActive = false;
+    // The carried window is a card already, rather than a window of the
+    // desktop shown.
+    bool carriedIsCard = true;
     // The display is sized Connected (§11), where a side snap places the
     // Active card rather than pairing it.
     bool placesAlone = false;
@@ -78,7 +81,11 @@ struct EdgeEntryRequest {
     if (!request.ownsDisplay) return EdgeEntryOutcome::AdoptDisplay;
     // §10: the top edge never pairs.
     if (request.edge == CarryEdge::Top) return EdgeEntryOutcome::MakeActive;
-    if (request.placesAlone && request.carriedIsActive) return EdgeEntryOutcome::PlaceAlone;
+    // §11, Connected: a window of the desktop shown, snapped to a side with no
+    // Active card to pair with, takes that place alone as the Active card
+    // would: the way back into a layout from the desktop.
+    if (request.placesAlone && (request.carriedIsActive || (!request.carriedIsCard && !request.partnerNamed)))
+        return EdgeEntryOutcome::PlaceAlone;
     if (request.partnerNamed) return EdgeEntryOutcome::PairIntoBento;
     return request.carriedIsActive ? EdgeEntryOutcome::Unchanged
                                    : EdgeEntryOutcome::MakeActive;
