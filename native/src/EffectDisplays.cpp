@@ -979,9 +979,11 @@ void Effect::openWhereLastUsed(KWin::EffectWindow *window)
     // floats there. KWin opens it under the pointer,
     // which is on another display when a finger came last, so Search and the
     // app it opened would split. A dock launch names its own place, and an
-    // app brought back at sign-in goes where it was.
+    // app brought back at sign-in goes where it was. One opened from Spread,
+    // or from Search taken into it, is Spread's to place as a card there.
     if (!window || !window->window() || !isApplicationWindow(window) || !window->isNormalWindow()
-        || dependentLead(window) || m_placementLaunch || m_bringBack) return;
+        || dependentLead(window) || m_placementLaunch || m_bringBack || anySpreadShown()
+        || m_launcherGuestLaunchPending || !m_launcherGuestOwner.isEmpty()) return;
     KWin::LogicalOutput *here = displayLastUsed();
     if (!here || here == window->screen()) return;
     qInfo() << "Kadunce" << Revision << logNameOf(window) << "opens on" << here->name()
