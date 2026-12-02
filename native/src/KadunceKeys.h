@@ -35,10 +35,13 @@ enum class KeyAction {
     // A pane's card goes one place deeper in its Stack, or, in none, joins
     // the Stack of the pane used just before it.
     Deeper,
-    // A pane's card leaves its Stack, or, in none, leaves the layout; in
+    // Meta+Shift+Down on a pane: one standing alone steps down from its top
+    // corner to its half to its bottom corner; one in a layout leaves it.
+    LetGo,
+    // Meta+Shift+U, beside Meta+Shift+S: a pane's card leaves its Stack; in
     // Spread, the centred card leaves its Stack as one pulled down does; the
     // Active card leaves the Stack it fronts.
-    LetGo,
+    Unstack,
     DividerLeft,
     DividerRight,
     // The card in use, with its Stack, goes to the workspace before or after;
@@ -46,7 +49,8 @@ enum class KeyAction {
     WorkspaceLeft,
     WorkspaceRight,
     // Meta+Shift+Up: a pane becomes the card the display shows whole, its
-    // layout held in Spread; Meta+Shift+Down puts it back in its place there.
+    // layout held in Spread, one standing alone first stepping up through its
+    // half and its top corner; Meta+Shift+Down puts it back in its place there.
     Fill,
     Unfill,
     // Meta+Shift+S, stacking's own key as on COSMIC: a pane, the centred card
@@ -127,8 +131,9 @@ inline KeyAction keyActionFor(int key, Qt::KeyboardModifiers modifiers, const Ke
         case Qt::Key_Right: return carry ? KeyAction::CarryRight : KeyAction::None;
         // Up and Down change a card's size, as on most desktops.
         case Qt::Key_Up: return pane ? KeyAction::Fill : KeyAction::None;
-        case Qt::Key_Down: return pane || context.spreadShown ? KeyAction::LetGo
+        case Qt::Key_Down: return pane ? KeyAction::LetGo
             : (context.lone || context.stacked) && !context.spreadShown ? KeyAction::Unfill : KeyAction::None;
+        case Qt::Key_U: return pane || context.cardsShown ? KeyAction::Unstack : KeyAction::None;
         case Qt::Key_S: return pane || context.cardsShown ? KeyAction::StackToggle : KeyAction::None;
         case Qt::Key_PageDown: return pane || context.cardsShown ? KeyAction::StackBack : KeyAction::None;
         case Qt::Key_PageUp: return pane || context.cardsShown ? KeyAction::StackForward : KeyAction::None;

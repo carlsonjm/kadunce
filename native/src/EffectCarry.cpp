@@ -455,9 +455,16 @@ void Effect::handleWindowMoveResizeStarted(KWin::EffectWindow *window)
             m_carryPickup = QRectF(window->frameGeometry());
             QPointer<KWin::EffectWindow> guarded = window;
             if (m_carryRuntime->handoff.stage(window->window(), *source,
-                [this, saved = *source, fromBento] {
-                    return fromBento ? m_desktopStage->nativeCarrySourceValid(saved)
-                                     : cardCarrySourceValid(saved);
+                [this, saved = *source, fromBento, guarded] {
+                    const bool valid = fromBento ? m_desktopStage->nativeCarrySourceValid(saved)
+                                                 : cardCarrySourceValid(saved);
+                    // Said once: a carry whose source is lost is cancelled.
+                    if (!valid && guarded && m_lastEdgeEntryLog != QStringLiteral("lost")) {
+                        m_lastEdgeEntryLog = QStringLiteral("lost");
+                        qInfo() << "Kadunce" << Revision << "lost the carry of" << applicationIdentity(guarded) << ":"
+                                << (fromBento ? m_desktopStage->nativeCarrySourceChange(saved) : QStringLiteral("its card changed"));
+                    }
+                    return valid;
                 }, [this, guarded] { if (guarded) beginLegacyNativeMove(guarded); })) {
                 traceNativeMove(window, source->isDesktopWindow() ? "staged-ordinary" : "staged-card");
                 qInfo() << "Kadunce" << Revision << "carries" << applicationIdentity(window)
@@ -899,6 +906,7 @@ void Effect::updateNativeCarryDestination(QPointF contact)
             .carriedEligible = isCardWindow(m_carriedWindow),
             .partnerNamed = partner != nullptr,
             .carriedIsActive = m_cardStage->activeCardIdentity() == m_carriedWindow,
+            .carriedIsCard = m_cardStage->liveCardIndex(m_carriedWindow) >= 0,
             .placesAlone = tablet && connectedForCardStage(),
         });
         QPointer<KWin::EffectWindow> carried = m_carriedWindow;
@@ -1015,9 +1023,19 @@ void Effect::updateNativeCarryDestination(QPointF contact)
             const auto reserved = m_desktopStage->prepareCardDrop(m_carriedWindow, target,
                 KWin::RectF(QRectF(handoff.carry().position(), m_carryPickup.size())),
                 DesktopStageController::CardDropIntent::ActivateBento, side, nullptr, true);
-            if (!reserved) return;
+            // Once per carry and step: which step left the card no place.
+            const auto unplaced = [this](const char *step) {
+                const QString line = QStringLiteral("cannot place %1 alone: %2")
+                    .arg(applicationIdentity(m_carriedWindow), QString::fromLatin1(step));
+                if (line != m_lastEdgeEntryLog) {
+                    m_lastEdgeEntryLog = line;
+                    qInfo() << "Kadunce" << Revision << qPrintable(line);
+                }
+            };
+            if (!reserved) return unplaced(m_desktopStage->hasSessionOnOutput(target->name())
+                ? "the display has a layout" : "the drop was refused");
             m_carryPreview = m_desktopStage->cardDropPreview(*reserved);
-            if (!m_carryPreview) return;
+            if (!m_carryPreview) return unplaced("no layout of one could be planned");
             m_carryDestination = reserved;
             // §11, Connected: the layout the card left waits in Spread, and a
             // side snap is a purposeful act, so the layout comes back with the
@@ -1059,6 +1077,10 @@ void Effect::updateNativeCarryDestination(QPointF contact)
                             [this, carried] {
                                 return m_cardStage->releasePairToBento(carried, nullptr);
                             });
+                    if (!committed)
+                        qInfo() << "Kadunce" << Revision << "let go of" << logNameOf(carried.data())
+                                << "at the edge without placing it alone: source"
+                                << (bento ? m_desktopStage->nativeCarrySourceValid(source) : cardCarrySourceValid(source));
                     if (committed && carried && !behind.isEmpty()) {
                         m_cardStage->notePaneStack(carried, behind);
                         m_cardStage->settlePaneStacks();
@@ -1712,6 +1734,16 @@ void Effect::animateBentoLayout(KWin::LogicalOutput *output,
     const QList<QPointer<KWin::EffectWindow>> &windows,
     const QList<QRectF> &from, const QList<QRectF> &to)
 {
+    // Two side by side at a split the person gave keep it, however their
+    // pair ends after, so Meta+B pairs them again at it. A split only laid
+    // out (halves, or the widths their apps want) teaches nothing.
+    if (output && windows.size() == 2 && to.size() == 2 && windows[0] && windows[1]
+        && std::abs(to[0].x() - to[1].x()) >= 1.0) {
+        const int l = to[0].x() < to[1].x() ? 0 : 1;
+        KWin::EffectWindow *left = windows[l].data(), *right = windows[1 - l].data();
+        if (const std::optional<double> given = m_desktopStage->givenPaneShare(output->name(), left))
+            m_pairSplits.insert(pairKey(naturalAppOf(left), naturalAppOf(right)), {naturalAppOf(left), *given});
+    }
     // A layout on a desktop not shown settles without being watched.
     if (!scopedToCurrent()) return;
     // §11, Connected: a placed layout can open or fill room, which decides

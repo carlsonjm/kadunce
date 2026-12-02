@@ -7,6 +7,7 @@
 
 #include "BentoLayout.h"
 #include "BentoSidePlacement.h"
+#include "LoneCardPlace.h"
 #include "NaturalSize.h"
 #include "OwnSize.h"
 #include "BentoProjectionSession.h"
@@ -164,6 +165,8 @@ public:
     [[nodiscard]] std::optional<PreparedCarrySource> prepareNativeCarrySource(KWin::EffectWindow *window) const;
     [[nodiscard]] bool nativeCarrySourceValid(const PreparedCarrySource &source) const;
     [[nodiscard]] QString nativeCarryRefusal(KWin::EffectWindow *window) const;
+    // What changed since `source` was prepared, for a carry that lost it.
+    [[nodiscard]] QString nativeCarrySourceChange(const PreparedCarrySource &source) const;
 
     [[nodiscard]] bool hasActiveSession() const;
     [[nodiscard]] bool ownsWindow(KWin::EffectWindow *window) const;
@@ -203,6 +206,9 @@ public:
     // panes changes. A layout being placed, or a pane in a person's hands,
     // waits for its own next placement.
     void relayAllSessions();
+    // Each layout laid out in room the panels have since changed is laid
+    // out again in the room there is now.
+    void followWorkArea();
     // §11, Every display: a display holding its own cards begins its layout
     // with every window there, `preferred` shown first. False when it already
     // has one or has nothing to show.
@@ -268,6 +274,8 @@ public:
     bool setPaneShare(const QString &outputName, KWin::EffectWindow *window, double share);
     // The share of the width `window`'s pane has in its layout there.
     [[nodiscard]] std::optional<double> paneShare(const QString &outputName, KWin::EffectWindow *window) const;
+    // The pane's share while its layout stands at widths the person gave it.
+    [[nodiscard]] std::optional<double> givenPaneShare(const QString &outputName, KWin::EffectWindow *window) const;
     // The host's choice between drawn zones and filling changed: every layout
     // on a display without cards is laid out again under it.
     void zoneModeChanged();
@@ -415,6 +423,10 @@ public:
     // layout is placed by `side` as a side snap would place it.
     bool placePaneBySide(KWin::EffectWindow *window, KWin::LogicalOutput *output,
                          BentoSidePlacement side);
+    // §11, Connected: the place of `window` where it stands alone in its
+    // display's layout, and the place the keys or the wheel ask for it.
+    [[nodiscard]] std::optional<BentoRect> aloneRectOf(KWin::EffectWindow *window) const;
+    bool placeAloneAt(KWin::EffectWindow *window, BentoRect wanted, const char *how);
     // ActivateBento is an explicit, already-validated placement request, not
     // inferred from coordinates. Input/preview adoption is a separate boundary.
     // Synchronous callbacks only: commitSource mutates only source model state;
@@ -471,6 +483,14 @@ private:
         std::optional<BentoSidePlacement> snappedSide;
         // This plan places its one window at `side` alone.
         bool placeAlone = false;
+        // §11, Connected: the place of the card standing alone, width and
+        // height, as the person last gave it (LoneCardPlace.h). It stands
+        // as given while that card stands alone, whatever its columns say.
+        QPointer<KWin::EffectWindow> aloneWindow;
+        std::optional<BentoRect> aloneRect;
+        // The room the panes were last laid out in, so a panel taking or
+        // giving room after them lays them out again (followWorkArea).
+        std::optional<KWin::Rect> laidArea;
         quint64 applicationToken = 0;
     };
     // Each pane's rectangle as it stands now: KWin's zones where the session
@@ -653,7 +673,10 @@ private:
     // §11, Connected: each pane a divider or an edge resized keeps that width
     // for its application, beside `before`, the places the panes stood.
     void teachResizedPanes(const Session &session, const std::vector<BentoRect> &before);
-    bool resizeAloneByEdge(Session &session, KWin::EffectWindow *window); bool resizeAlone(Session &session, KWin::EffectWindow *window, double width);
+    bool resizeAloneByEdge(Session &session, KWin::EffectWindow *window); bool resizeAlone(Session &session, KWin::EffectWindow *window, double width, bool dividerOnLeft);
+    // The one door for a card standing alone: `wanted`, kept to its minimum
+    // and the display, becomes its place (LoneCardPlace.h).
+    bool setAloneRect(Session &session, KWin::EffectWindow *window, BentoRect wanted) const;
     bool applySession(Session &session, bool activateLead, KWin::EffectWindow *focus = nullptr);
     void scheduleSettle();
     void settleSessions();

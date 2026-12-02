@@ -706,6 +706,13 @@ std::optional<DesktopStageController::Session> DesktopStageController::prepareLo
     if (drop.columnShare && drop.localTarget == drop.window) {
         if (!drop.output) return std::nullopt;
         Session plan = *session;
+        // §11, Connected: the wheel gives a card standing alone a width
+        // through its one door, keeping its side, or its middle between them.
+        if (plan.windows.size() == 1 && plan.rects.size() == 1 && plan.placed) {
+            if (!setAloneRect(plan, drop.window, loneRectWidened(plan.rects[0], *drop.columnShare)))
+                return std::nullopt;
+            return plan;
+        }
         if (!plan.placed) {
             std::vector<QPointer<KWin::EffectWindow>> standing(plan.windows.cbegin(), plan.windows.cend());
             if (standing.size() != plan.rects.size()) return std::nullopt;
@@ -919,7 +926,12 @@ bool DesktopStageController::activatePreparedTabletDrop(const PreparedDrop &drop
     if (!plan || plan->windows.size() != (drop.alone ? 1 : 2)
         || !plan->windows.contains(drop.window)
         || (!drop.alone && !plan->windows.contains(drop.pairPartner))
-        || (drop.alone && !plan->placed && plan->zones.isEmpty())) return false;
+        || (drop.alone && !plan->placed && plan->zones.isEmpty())) {
+        qInfo() << "Kadunce" << Revision << "could not plan" << logNameOf(drop.window)
+                << (drop.alone ? "alone:" : "in a pair:") << (plan ? plan->windows.size() : -1) << "panes, placed"
+                << (plan && plan->placed.has_value());
+        return false;
+    }
     std::erase_if(m_restoredMinimizations, [&drop](const auto &pending) {
         return pending->output() == drop.output
             || pending->result() != RestoredMinimization::Result::Pending;

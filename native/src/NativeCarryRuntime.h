@@ -119,7 +119,7 @@ public:
         using A = CarryInputRoute::Action;
         if (action == A::Move) {
             if (handoff.carry().move(owner, pos)) { if (moved) moved(pos); }
-            else cancel();
+            else { if (observed) observed(nullptr, "move-refused"); cancel(); }
         } else if (action == A::Release) {
             const auto result = handoff.releaseDrop(owner);
             if (observed) observed(nullptr, result && result->committed ? "drop-committed" : "drop-not-committed");

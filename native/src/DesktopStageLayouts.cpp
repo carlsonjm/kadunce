@@ -457,6 +457,11 @@ bool DesktopStageController::planSession(Session &session,
                 session.placed = columns;
                 session.windows = QList<QPointer<KWin::EffectWindow>>(handles.cbegin(), handles.cend());
                 if (!same) session.rects = rects;
+                // §11, Connected: a card standing alone stands where it was
+                // given; joined by another, the columns place both.
+                if (handles.size() == 1 && session.aloneRect && handles.front() == session.aloneWindow)
+                    session.rects = {*session.aloneRect};
+                else { session.aloneRect.reset(); session.aloneWindow.clear(); }
                 session.zones.clear();
                 if (snapped) noteSnapped();
                 session.side.reset();
@@ -472,6 +477,8 @@ bool DesktopStageController::planSession(Session &session,
         }
         session.placed.reset();
     }
+    session.aloneRect.reset();
+    session.aloneWindow.clear();
     session.placeAlone = false;
     session.zones.clear();
     // §11, Connected: laid out whole, the layout keeps the snapped card at the
@@ -1081,6 +1088,7 @@ bool DesktopStageController::applySession(Session &session, bool activateLead,
             && outputForKey(key) == output && m_sessions.contains(key);
     };
     const KWin::Rect area = stageArea(output);
+    session.laidArea = area;
     const std::vector<BentoPixelRect> pixels = sessionPixels(plan, area);
     QList<QRectF> motionFrom, motionTo;
     for (int i = 0; i < plan.windows.size() && i < int(pixels.size()); ++i) {
@@ -1785,13 +1793,38 @@ void DesktopStageController::restoreAllSessions()
 
 void DesktopStageController::relayAllSessions()
 {
-    if (m_interactionWindow) return;
+    if (m_interactionWindow) {
+        qInfo() << "Kadunce" << Revision << "could not lay a layout out again while" << logNameOf(m_interactionWindow) << "is moved";
+        return;
+    }
     bool placed = false;
     const QStringList keys = m_sessions.keys();
     for (const QString &key : keys) {
         // Re-found by key: placing one layout can reenter this controller.
         auto session = m_sessions.find(key);
         if (session == m_sessions.end() || session->applying) continue;
+        const bool laid = applySession(session.value(), false);
+        if (!laid) qInfo() << "Kadunce" << Revision << "could not lay the layout on" << key << "out again";
+        placed = laid || placed;
+    }
+    if (placed) scheduleSettle();
+}
+
+void DesktopStageController::followWorkArea()
+{
+    // At sign-in the panes can be laid out before the panels have taken their
+    // room, and a panel can take or give room at any time after.
+    if (m_interactionWindow) return;
+    bool placed = false;
+    const QStringList keys = m_sessions.keys();
+    for (const QString &key : keys) {
+        auto session = m_sessions.find(key);
+        if (session == m_sessions.end() || session->applying || !session->laidArea) continue;
+        auto *output = outputForKey(key);
+        const KWin::Rect area = output ? stageArea(output) : KWin::Rect();
+        if (area.isEmpty() || area == *session->laidArea) continue;
+        qInfo() << "Kadunce" << Revision << "lays the layout on" << key << "out again in the room the panels leave:"
+                << *session->laidArea << "to" << area;
         placed = applySession(session.value(), false) || placed;
     }
     if (placed) scheduleSettle();

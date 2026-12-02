@@ -549,12 +549,12 @@ Effect::Effect()
     });
     connect(&m_carriedDialogsRelease, &QTimer::timeout, this, &Effect::releaseCarriedDialogs);
     connect(KWin::workspace(), &KWin::Workspace::aboutToRearrange, this, [this]() {
-        if (m_workAreaCheckQueued) return;
-        m_workAreaCheckQueued = true;
+        if (std::exchange(m_workAreaCheckQueued, true)) return;
         QTimer::singleShot(0, this, [this]() {
             m_workAreaCheckQueued = false;
             followKeysWorkArea();
             forEachDisplayStage([](CardStageController &stage) { stage.followWorkArea(); });
+            if (m_keysWorkAreas.isEmpty()) m_desktopStage->followWorkArea();
         });
     });
     // Displays that came or went since the keys came up are not the ones held.

@@ -16,9 +16,9 @@
 # there by Meta+Tab; one made on the small display goes whole to the monitor
 # by the keys, and there and back by KWin. Meta+B ends the monitor's layout
 # and lays it out again with that Stack whole, and Meta+Tab steps it round
-# there; its front let out by Meta+Shift+Down and carried to the small display
+# there; its front let out by Meta+Shift+U and carried to the small display
 # is that display's Active card, rounded. Shown full as an Active card, a Stack's
-# front let out by Meta+Shift+Down is laid out beside it on the monitor, and
+# front let out by Meta+Shift+U is laid out beside it on the monitor, and
 # stays the card shown on the small display. Let go at the small display's
 # bottom edge, its card is an ordinary window. Every check is reported, so a failure does not hide the rest.
 set -uo pipefail
@@ -366,12 +366,12 @@ for step in 1 2 3 4; do
     fi
 done
 
-# Let out of that Stack by Meta+Shift+Down, the front card is a pane of its
+# Let out of that Stack by Meta+Shift+U, the front card is a pane of its
 # own; carried by its title bar to the small display, it is that display's
 # Active card there, in the Active place and with its corners rounded.
 probe activateWindowId "$tc" >/dev/null
 sleep .6
-meta_shift 108
+meta_shift 22
 report let-out
 check 'let out: the card behind takes the pane' monitor_pane "$mb"
 check 'let out: the card let out is a pane of its own' monitor_pane "$tc"
@@ -392,7 +392,7 @@ sleep 1
 report let-out-back
 check 'let out back: rested on its old pane, it is that Stack front again' pane_front "$tc" "$mb"
 # Ended into cards by Meta+B, the monitor shows that Stack's front full, as
-# its Active card; Meta+Shift+Down lets it out of its Stack there and lays the
+# its Active card; Meta+Shift+U lets it out of its Stack there and lays the
 # monitor out, the two side by side. Rested on the pane it left, it joins that
 # Stack in front again.
 probe activateWindowId "$tc" >/dev/null
@@ -402,7 +402,7 @@ sleep 1.6
 report active-stack
 check 'active stack: the monitor shows the Stack front full' shown_on "$tc" Virtual-1
 check 'active stack: its Stack is whole' one_stack "$tc" "$mb"
-meta_shift 108
+meta_shift 22
 report active-let-out
 check 'active let out: the card let out is a pane' monitor_pane "$tc"
 check 'active let out: the card it left is a pane beside it' monitor_pane "$mb"
@@ -438,12 +438,12 @@ sleep 1.4
 report stack-stepped-back
 check 'step: again, it comes round to the front' keeps_own "$tc"
 check 'step: no window on the small display stands over another' apart Virtual-0
-# Meta+Shift+Down on the small display's Active card lets it out of its Stack
+# Meta+Shift+U on the small display's Active card lets it out of its Stack
 # there: it stays the card shown, and the card behind waits in that display's
 # Spread.
 probe activateWindowId "$tc" >/dev/null
 sleep .5
-meta_shift 108
+meta_shift 22
 report small-let-out
 check 'small let out: it is still the card the small display shows' keeps_own "$tc"
 check 'small let out: it is out of the Stack' not_together "$tc" "$mb"

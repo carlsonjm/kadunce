@@ -460,7 +460,7 @@ private:
     void keysLeftOpening(KWin::EffectWindow *activated); [[nodiscard]] bool openingCardDrawn(const KWin::EffectWindow *window) const; // journal: what moved the keys from a window coming into view
     [[nodiscard]] std::optional<bool> paintOpeningCard(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *window, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data);
     struct LeftLayout {
-        bool right = false;
+        bool right = false; std::optional<BentoRect> alone; // the place of its own it left, standing alone
         QList<QPointer<KWin::EffectWindow>> partners;
     };
     QHash<const KWin::EffectWindow *, LeftLayout> m_leftLayouts;
@@ -1013,7 +1013,7 @@ private:
     void teachNaturalWidth(const KWin::EffectWindow *window, const KWin::LogicalOutput *output,
                            double share);
     mutable QHash<QString, AppKind> m_appKinds;
-    mutable QHash<QString, double> m_naturalWidths; QHash<QString, QPair<QString, double>> m_pairSplits; [[nodiscard]] static QString pairKey(const QString &a, const QString &b); // the last split of each pair Meta+B ended
+    mutable QHash<QString, double> m_naturalWidths; QHash<QString, QPair<QString, double>> m_pairSplits; [[nodiscard]] static QString pairKey(const QString &a, const QString &b); // the split each pair last stood at, for Meta+B
     mutable bool m_naturalWidthsRead = false;
     // CARD-LIFECYCLE.md §2, A card that sizes itself (SizesItself.h).
     [[nodiscard]] bool sizesItselfForCardStage(const KWin::EffectWindow *window) const override;

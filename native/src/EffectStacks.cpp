@@ -479,8 +479,11 @@ bool Effect::pairActiveCardIntoBento(KWin::LogicalOutput *output)
     // Two the key ended stand again as they were, whichever is in use.
     // Two the key paired before stand again as they stood when it ended them.
     if (partner && partner != active) {
-        const auto kept = m_pairSplits.constFind(pairKey(naturalAppOf(active), naturalAppOf(partner)));
-        if (kept != m_pairSplits.cend()) {
+        // Copied: laying the pair out below can teach this pair's split again.
+        const auto found = m_pairSplits.constFind(pairKey(naturalAppOf(active), naturalAppOf(partner)));
+        if (found != m_pairSplits.cend()) {
+            const auto keptSplit = *found;
+            const auto *kept = &keptSplit;
             KWin::EffectWindow *left = naturalAppOf(partner) == kept->first ? partner : active;
             KWin::EffectWindow *right = left == partner ? active : partner;
             if (!pairCardsIntoBento(output, left, right, BentoSidePlacement{false, true})) return false;
@@ -1376,6 +1379,8 @@ bool Effect::restoreLeftLayout(KWin::EffectWindow *front, const QList<KWin::Effe
         (void)m_cardStage->promoteToActive(front);
         placed = partner ? pairCardsIntoBento(tablet, front, partner, side)
                          : placeActiveCardAlone(tablet, side);
+        // Alone, it takes back the very place it left, corner and width too.
+        if (placed && !partner && left.alone) (void)m_desktopStage->placeAloneAt(front, *left.alone, "as it left it");
     }
     qInfo() << "Kadunce" << Revision << (placed ? "gave" : "could not give") << logNameOf(front)
             << "back the" << (left.right ? "right" : "left") << "pane it left";

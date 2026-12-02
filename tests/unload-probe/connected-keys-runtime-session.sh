@@ -7,7 +7,7 @@
 # small display and back. The brackets move a divider. Meta+Shift+S puts a
 # pane with no Stack into the Stack of the pane used before it, and puts a
 # Stack's card deeper, placed when Meta is let go; Meta+Tab steps the Stack
-# and Meta+Shift+Down takes a card out of it, or a pane out of the layout, and
+# and Meta+Shift+U takes a card out of it, Meta+Shift+Down a pane out of the layout, and
 # in Spread the centred card out of its Stack. A pane carried to the small
 # display takes its Stack with it.
 # Every check is reported, so a failure does not hide the rest.
@@ -201,11 +201,11 @@ meta_shift 31 3
 report deeper-round
 check 'deeper: past the back it comes round to where it was' behind_is "$third" "[\"$second\",\"$first\"]"
 
-# Down lets go: out of the Stack, then out of the layout.
+# Meta+Shift+U lets go of the Stack; Meta+Shift+Down, of the layout.
 focus_on "$third"
-meta_shift 108
+meta_shift 22
 report let-go
-check 'let go: Meta+Shift+Down takes the card out of its Stack' behind_is "$third" '[]'
+check 'let go: Meta+Shift+U takes the card out of its Stack' behind_is "$third" '[]'
 check 'let go: it joins the layout as a pane of its own' is_pane "$third"
 check 'let go: the next card takes the pane' behind_is "$second" "[\"$first\"]"
 check 'let go: it is a pane' is_pane "$second"
@@ -235,7 +235,7 @@ report stack-carried-step
 check 'carry: Meta+Tab steps that Stack on the small display' bash -c "[[ \$(qdbus6 org.kde.KWin /Kadunce workspaceContext | jq -r --arg id $first 'first(.applications[] | select(.windowId == \$id)) | .output') == Virtual-0 ]]"
 check 'carry: the card behind now shows there' focused "$first"
 
-# In Spread, Meta+Shift+Down takes the centred card out of its Stack, as a
+# In Spread, Meta+Shift+U takes the centred card out of its Stack, as a
 # pull down does; the Stack keeps the pane with its next card.
 # The card let go earlier comes back, so the layout outlasts the join.
 fifth=${panes[4]:-}
@@ -251,9 +251,9 @@ report spread-joined
 check 'spread: a Stack to let go of in Spread' behind_is "$third" "[\"$fifth\"]"
 spread_key
 select_card "$third" || echo "could not select $third"
-meta_shift 108
+meta_shift 22
 report spread-let-go
-check 'spread: Meta+Shift+Down takes the centred card out of its Stack' \
+check 'spread: Meta+Shift+U takes the centred card out of its Stack' \
     context --arg id "$third" 'first(.applications[] | select(.windowId == $id)) | .stackSize == 1'
 check 'spread: Spread stays open' context '.cardStage.presentation == "cardLine"'
 select_card "$fifth" || echo "could not select $fifth"

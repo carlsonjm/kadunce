@@ -49,7 +49,7 @@ bottom edge is theirs.
 | A slow sideways stroke begun on the centred Stack | Its cards come forward; a quick one moves the row. |
 | Wheel over the centred Stack | Steps through it. |
 | Tap or click a card fanned behind the centred Stack's front | It comes to the front. |
-| Pull a Stack's card down, or `Meta+Shift+Down` on the Active one | It leaves the Stack, a card after it; the Stack keeps its place. |
+| Pull a Stack's card down, or `Meta+Shift+U` | It leaves the Stack, which keeps its place, a card after it. |
 | `Meta+Shift+S` on the centred or Active card | It joins the card used before; again, one deeper. |
 | `Meta+Shift+PgDown`, `PgUp` | The front card moves back or forward. |
 | `Delete` | The centred card's app closes, as flicked up. |
@@ -82,7 +82,7 @@ bottom edge is theirs.
 | `Meta+B` | Starts or ends Bento on the display in use. Connected, every card takes a pane, an Active card before a layout too, Spread closing first. |
 | `Meta+Shift+B` | Displays kept as windows switch between filling themselves and your `Meta+T` zones. |
 | Drag a window to an edge of a display kept as windows | Alone it takes half at a side, or the Active card's size on top; with more, one layout. |
-| Hold or click a divider, then drag | Both panes resize, rows per column; where lines meet, both ways. |
+| Hold or click a divider, then drag | Both panes resize, rows per column; where lines meet, both ways. Alone, any edge or corner. |
 | Drag a Bento pane onto another pane of its layout | They swap. Connected, held until it leans in, it joins that pane's Stack. |
 | Minimize a pane | It leaves the layout as a sleeping card; a one-pane layout ends. |
 | `Meta+Ctrl+Shift+Left`, `Right` | The pane alone goes to that workspace. |
@@ -99,8 +99,8 @@ On a display sized Connected (`CARD-LIFECYCLE.md` §5):
 | `Meta+Shift+Left`, `Right` on a pane or lone card | It swaps with the pane there, or takes the room, or goes to that display. |
 | `Meta+[`, `Meta+]` | The pane's divider moves. |
 | `Meta+Tab`, `Meta+Shift+Tab` on a pane, or a touchscreen's bottom swipe | Its Stack steps in place. |
-| `Meta+Shift+Up` on a pane | It stands whole; its layout waits in Spread. `Meta+Shift+Down` returns it. |
-| `Meta+Shift+Down` on a pane | It leaves its Stack for its own pane; else waits in Spread. |
+| `Meta+Shift+Up` on a pane | Alone, it steps up its corners, then stands whole; `Meta+Shift+Down` returns it. |
+| `Meta+Shift+Down` on a pane | Alone, it steps down its corners; else, outside a Stack, Spread. |
 | `Meta+Shift+S` on a pane | It joins the pane used before; again, one deeper. |
 | Hold a pane's title bar, then drag up or turn the wheel | Its Stack's title bars show; its card goes in where let go. |
 | Wheel while dragging on a monitor | It resizes in place, its app keeping that width; whole, it fills; slow turns pause at common widths. |

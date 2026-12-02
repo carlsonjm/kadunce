@@ -664,21 +664,34 @@ bool CardStageController::releasePairToBento(KWin::EffectWindow *carried,
                                              KWin::EffectWindow *partner)
 {
     // §11, Connected: with no partner the carried card is placed alone.
-    if (!m_active || m_launcherGuestActive || !carried
+    // A window of the desktop shown, placed alone, gives up no card: the way
+    // back into a layout from the desktop, with or without cards on the stage.
+    const bool fromDesktop = !partner && liveCardIndex(carried) < 0;
+    if ((!m_active && !fromDesktop) || m_launcherGuestActive || !carried
         || carried == partner || m_presentation == CardPresentation::Bento
-        || liveCardIndex(partner ? partner : carried) < 0) return false;
+        || (partner && liveCardIndex(partner) < 0)) {
+        qInfo() << "Kadunce" << Revision << "cannot give up" << logNameOf(carried) << "to a layout: active"
+                << m_active << "guest" << m_launcherGuestActive << "presentation" << int(m_presentation);
+        return false;
+    }
     finishCardGrab(false);
     QList<QPointer<KWin::EffectWindow>> pair;
     if (partner) pair.append(partner);
     // A window the user snapped in from the desktop is not a card yet, so it
     // has no individual ownership here to give up; the destination admits it.
     if (liveCardIndex(carried) >= 0) pair.append(carried);
+    if (fromDesktop) {
+        // §2: cards the stage still owns wait hidden behind the layout.
+        if (m_active && !m_workspace.windows().isEmpty()) {
+            m_presentation = CardPresentation::Bento;
+            m_host->setPagingShortcutsForCardStage(false);
+        }
     // §3: exactly these leave individual card ownership, in one step, so the
     // destination can publish two panes and nothing else.
-    const auto departure = m_workspace.prepareGroupRemoval(pair,
-        OwnershipTransition::CardToBento);
-    if (!departure) return false;
-    if (!publishOwnershipThenRecord(
+    } else if (const auto departure = m_workspace.prepareGroupRemoval(pair,
+                   OwnershipTransition::CardToBento); !departure) {
+        return false;
+    } else if (!publishOwnershipThenRecord(
             [&] { return m_workspace.commitGroupRemoval(*departure); },
             [&] {
                 ++m_restoreGeneration;

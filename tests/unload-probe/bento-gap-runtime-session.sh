@@ -13,7 +13,7 @@ kad() { qdbus6 org.kde.KWin /Kadunce "$@"; }
 failures=0
 check() {
     local name=$1; shift
-    if "$@" >/dev/null 2>&1; then echo "ok: $name"; else echo "FAIL: bento gap: $name" >&2; failures=$((failures + 1)); fi
+    if "$@" >/dev/null; then echo "ok: $name"; else echo "FAIL: bento gap: $name" >&2; failures=$((failures + 1)); fi
 }
 frames() { probe windowFacts | jq -c '[.[] | select(.caption == "Pane A" or .caption == "Pane B") | {caption, x: (.x | floor), y: (.y | floor), width: (.width | floor), height: (.height | floor)}] | sort_by(.caption)'; }
 # The space between the two panes, along whichever way they split.

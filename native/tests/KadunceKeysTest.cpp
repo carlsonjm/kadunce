@@ -87,6 +87,7 @@ int main() {
               && keyActionFor(Qt::Key_Right, Qt::MetaModifier | Qt::ShiftModifier, pane) == KeyAction::CarryRight
               && keyActionFor(Qt::Key_Up, Qt::MetaModifier | Qt::ShiftModifier, pane) == KeyAction::Fill
               && keyActionFor(Qt::Key_Down, Qt::MetaModifier | Qt::ShiftModifier, pane) == KeyAction::LetGo
+              && keyActionFor(Qt::Key_U, Qt::MetaModifier | Qt::ShiftModifier, pane) == KeyAction::Unstack
               && keyActionFor(Qt::Key_S, Qt::MetaModifier | Qt::ShiftModifier, pane) == KeyAction::StackToggle
               && keyActionFor(Qt::Key_PageDown, Qt::MetaModifier | Qt::ShiftModifier, pane) == KeyAction::StackBack
               && keyActionFor(Qt::Key_PageUp, Qt::MetaModifier | Qt::ShiftModifier, pane) == KeyAction::StackForward
@@ -106,7 +107,9 @@ int main() {
           "A pane and Spread disagreed over a key");
     check(keyActionFor(Qt::Key_S, Qt::MetaModifier | Qt::ShiftModifier, spread) == KeyAction::StackToggle
               && keyActionFor(Qt::Key_S, Qt::MetaModifier | Qt::ShiftModifier, spreadOverPane) == KeyAction::StackToggle
-              && keyActionFor(Qt::Key_Down, Qt::MetaModifier | Qt::ShiftModifier, spread) == KeyAction::LetGo
+              && keyActionFor(Qt::Key_Down, Qt::MetaModifier | Qt::ShiftModifier, spread) == KeyAction::None
+              && keyActionFor(Qt::Key_U, Qt::MetaModifier | Qt::ShiftModifier, spread) == KeyAction::Unstack
+              && keyActionFor(Qt::Key_U, Qt::MetaModifier | Qt::ShiftModifier, desktop) == KeyAction::None
               && keyActionFor(Qt::Key_Up, Qt::MetaModifier | Qt::ShiftModifier, spread) == KeyAction::None
               && keyActionFor(Qt::Key_Backspace, Qt::MetaModifier | Qt::ShiftModifier, spread) == KeyAction::None
               && keyActionFor(Qt::Key_Delete, Qt::NoModifier, spread) == KeyAction::CloseCard
@@ -126,15 +129,14 @@ int main() {
     check(keyActionFor(Qt::Key_S, Qt::MetaModifier | Qt::ShiftModifier, stacked) == KeyAction::StackToggle
               && keyActionFor(Qt::Key_S, Qt::MetaModifier | Qt::ShiftModifier, lone) == KeyAction::StackToggle
               && keyActionFor(Qt::Key_Down, Qt::MetaModifier | Qt::ShiftModifier, stacked) == KeyAction::Unfill
+              && keyActionFor(Qt::Key_U, Qt::MetaModifier | Qt::ShiftModifier, stacked) == KeyAction::Unstack
               && keyActionFor(Qt::Key_Backspace, Qt::MetaModifier | Qt::ShiftModifier, lone) == KeyAction::ToDesktop
               && keyActionFor(Qt::Key_Up, Qt::MetaModifier | Qt::ShiftModifier, stacked) == KeyAction::None,
           "Meta+Shift+S, Down or Esc did not answer for the Active card");
-    // Off a pane, Meta+Shift's arrows and the brackets stay KDE's, but for
-    // Shift+Down in Spread, which lets the centred card go from its Stack.
+    // Off a pane, Meta+Shift's arrows and the brackets stay KDE's.
     for (const auto &context : {desktop, active, spread}) {
         for (int key : {Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down})
-            if (key != Qt::Key_Down || !context.spreadShown)
-                check(keyActionFor(key, Qt::MetaModifier | Qt::ShiftModifier, context) == KeyAction::None,
+            check(keyActionFor(key, Qt::MetaModifier | Qt::ShiftModifier, context) == KeyAction::None,
                       "Meta+Shift's arrows were taken off a pane");
         check(keyActionFor(Qt::Key_BracketLeft, Qt::MetaModifier, context) == KeyAction::None,
               "A bracket was taken off a pane");
