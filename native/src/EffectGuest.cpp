@@ -156,7 +156,7 @@ QString Effect::acceptLauncherGuest(const QString &ownerService, const QString &
         if (!here) here = KWin::effects->screenAt(KWin::effects->cursorPos().toPoint());
         if (here) {
             reply.insert(QStringLiteral("output"), here->name());
-            qInfo() << "Kadunce" << Revision << "Search floats on" << here->name()
+            qInfo() << "Kadunce Search floats on" << here->name()
                     << (displayLastUsed() == here ? "where the person last pointed or touched" : "the display in use");
         }
         return QString::fromUtf8(
