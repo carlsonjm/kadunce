@@ -326,7 +326,20 @@ bool Effect::clientReceivesTouchAt(const QPointF &position) const
     // border beyond it, KWin's decoration handling takes the contact and no
     // client ever holds it.
     const KWin::Window *window = KWin::input()->findToplevel(position);
-    return window && (!window->decoration() || QRectF(window->clientGeometry()).contains(position));
+    if (!window) return false;
+    // A card waiting behind the Active one is not drawn, but its own border
+    // can reach past the Active card's edge, as an app drawing its frame
+    // does: given the press, it would be brought forward and the swipe lost.
+    // Nobody shown would receive it, so the bottom swipe claims it.
+    const KWin::EffectWindow *under = window->effectWindow();
+    if (const CardStageController *cards = under ? stageHolding(under) : nullptr;
+        cards && cards->isActive() && cards->presentation() == CardPresentation::Active
+        && cards->selectedWindow() && cards->selectedWindow() != under) {
+        qInfo() << "Kadunce bottom-edge contact" << position << "lands on" << logNameOf(under)
+                << "waiting behind the Active card" << logNameOf(cards->selectedWindow());
+        return false;
+    }
+    return !window->decoration() || QRectF(window->clientGeometry()).contains(position);
 }
 
 QString Effect::describeTitleTouch(const QPointF &position) const
