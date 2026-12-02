@@ -147,7 +147,7 @@ QString Effect::acceptLauncherGuest(const QString &ownerService, const QString &
         // A guest joins only a Spread already shown and never calls it up:
         // Search floats the same on every display (CARD-LIFECYCLE.md §11).
         // It floats where the person is: the display last pointed at or
-        // touched, whichever came last (J, 2 December 2026), where the app it
+        // touched, whichever came last, where the app it
         // opens opens too (openWhereLastUsed). Before any, the display in
         // use, then the pointer's.
         KWin::LogicalOutput *here = displayLastUsed();

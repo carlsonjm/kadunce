@@ -976,7 +976,7 @@ KWin::LogicalOutput *Effect::displayLastUsed() const
 void Effect::openWhereLastUsed(KWin::EffectWindow *window)
 {
     // A new app opens on the display last pointed at or touched, as Search
-    // floats there (J, 2 December 2026). KWin opens it under the pointer,
+    // floats there. KWin opens it under the pointer,
     // which is on another display when a finger came last, so Search and the
     // app it opened would split. A dock launch names its own place, and an
     // app brought back at sign-in goes where it was.
