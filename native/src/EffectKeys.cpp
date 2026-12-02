@@ -319,6 +319,10 @@ bool isRealKeyboard(const KWin::InputDevice *device)
 struct Effect::TypedKeyboardSpy final : KWin::InputEventSpy {
     Effect *effect;
     explicit TypedKeyboardSpy(Effect *e) : effect(e) {}
+    // Where the person last pointed or touched, whichever came last: Search
+    // and a new app open on that display (displayLastUsed).
+    void pointerMotion(KWin::PointerMotionEvent *event) override { effect->m_lastInputPoint = event->position; }
+    void touchDown(KWin::TouchDownEvent *event) override { effect->m_lastInputPoint = event->pos; }
     void keyboardKey(KWin::KeyboardKeyEvent *event) override
     {
         if (event->state != KWin::KeyboardKeyState::Pressed

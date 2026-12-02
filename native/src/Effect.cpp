@@ -1400,7 +1400,7 @@ void Effect::handleWindowAdded(KWin::EffectWindow *window)
     }
     // A window a saved layout or a bring-back waits for is claimed before it
     // is admitted.
-    keepWhereLaunched(window);
+    openWhereLastUsed(window); keepWhereLaunched(window);
     if (!claimLayoutWindow(window)) claimBroughtBackWindow(window);
     connectManagedWindow(window);
     // Should a layout take it, it is unseen until it has drawn its pane.

@@ -968,6 +968,27 @@ void Effect::applySizingChoices()
     Q_EMIT workspaceContextChanged();
 }
 
+KWin::LogicalOutput *Effect::displayLastUsed() const
+{
+    return m_lastInputPoint ? KWin::effects->screenAt(m_lastInputPoint->toPoint()) : nullptr;
+}
+
+void Effect::openWhereLastUsed(KWin::EffectWindow *window)
+{
+    // A new app opens on the display last pointed at or touched, as Search
+    // floats there (J, 2 December 2026). KWin opens it under the pointer,
+    // which is on another display when a finger came last, so Search and the
+    // app it opened would split. A dock launch names its own place, and an
+    // app brought back at sign-in goes where it was.
+    if (!window || !window->window() || !isApplicationWindow(window) || !window->isNormalWindow()
+        || dependentLead(window) || m_placementLaunch || m_bringBack) return;
+    KWin::LogicalOutput *here = displayLastUsed();
+    if (!here || here == window->screen()) return;
+    qInfo() << "Kadunce" << Revision << logNameOf(window) << "opens on" << here->name()
+            << "where the person last pointed or touched, not on" << (window->screen() ? window->screen()->name() : QString());
+    window->window()->sendToOutput(here);
+}
+
 void Effect::keepWhereLaunched(KWin::EffectWindow *window)
 {
     // §2, A card that sizes itself: an app that sizes itself opens on the

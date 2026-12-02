@@ -146,12 +146,19 @@ QString Effect::acceptLauncherGuest(const QString &ownerService, const QString &
     if (presentationForInput() != WorkspacePresentation::Spread) {
         // A guest joins only a Spread already shown and never calls it up:
         // Search floats the same on every display (CARD-LIFECYCLE.md §11).
-        // It floats where the person is: over the card in hand, or else
-        // under the pointer. A desktop clicked since names its display.
-        KWin::LogicalOutput *here = m_desktopInUse ? m_desktopInUse.data()
+        // It floats where the person is: the display last pointed at or
+        // touched, whichever came last (J, 2 December 2026), where the app it
+        // opens opens too (openWhereLastUsed). Before any, the display in
+        // use, then the pointer's.
+        KWin::LogicalOutput *here = displayLastUsed();
+        if (!here) here = m_desktopInUse ? m_desktopInUse.data()
             : m_lastActiveApplication ? m_lastActiveApplication->screen() : nullptr;
         if (!here) here = KWin::effects->screenAt(KWin::effects->cursorPos().toPoint());
-        if (here) reply.insert(QStringLiteral("output"), here->name());
+        if (here) {
+            reply.insert(QStringLiteral("output"), here->name());
+            qInfo() << "Kadunce" << Revision << "Search floats on" << here->name()
+                    << (displayLastUsed() == here ? "where the person last pointed or touched" : "the display in use");
+        }
         return QString::fromUtf8(
             QJsonDocument(reply).toJson(QJsonDocument::Compact));
     }

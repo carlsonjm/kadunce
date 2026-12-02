@@ -1023,7 +1023,7 @@ private:
     // Where an app that sizes itself was opened, its windows closed a moment ago
     // included, so a window it builds again opens there (keepWhereLaunched).
     QList<ClosedSizer> m_closedSizers;
-    void keepWhereLaunched(KWin::EffectWindow *window);
+    void keepWhereLaunched(KWin::EffectWindow *window); void openWhereLastUsed(KWin::EffectWindow *window); KWin::LogicalOutput *displayLastUsed() const;
     [[nodiscard]] bool outputCanOwnCards(const KWin::LogicalOutput *output) const override;
     [[nodiscard]] KWin::Rect activeTargetForDesktopStage(
         KWin::LogicalOutput *output) const override;
@@ -1898,7 +1898,7 @@ private:
     QPointer<KWin::EffectWindow> m_lastActiveApplication;
     // A display's desktop clicked since an application last held focus, where
     // Search floats next.
-    QPointer<KWin::LogicalOutput> m_desktopInUse;
+    QPointer<KWin::LogicalOutput> m_desktopInUse; std::optional<QPointF> m_lastInputPoint; // last pointer move or touch
     // The keys coming back from Gooseberry's notes as Spread covers them.
     NotesKeysReturn m_notesKeysReturn;
     // The keys coming back from Search as it closes over Spread, told the

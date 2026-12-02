@@ -58,7 +58,8 @@ open Spread, the display in use first; else on the focused window's display;
 else on the display KWin treats as current; else on the primary
 (`DECISIONS.md` § A Spread on every display).
 
-Search floats on the display in use, or a desktop clicked; Spread takes it in.
+Search floats on the display last pointed at or touched, whichever came last,
+and a new app opens there too; Spread takes Search in.
 
 ## 3. Becoming a card
 
