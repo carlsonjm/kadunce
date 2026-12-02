@@ -502,10 +502,13 @@ bool Effect::answerKey(int key, Qt::KeyboardModifiers modifiers, bool repeat, co
     context.held = focused && (m_desktopStage->managesWindow(focused) || sessionHolding(focused));
     context.stacked = context.cardsShown && m_cardStage->presentation() == CardPresentation::Active
         && m_cardStage->stackFrontToBack(m_cardStage->activeCardIdentity()).size() > 1;
-    // Plain keys go to an effect holding the keyboard, as Table does while open.
+    // Plain keys go to an effect holding the keyboard, as Table does while open,
+    // and to Search when it has them: over an empty Spread it floats rather
+    // than taking a card's place, and its Enter opens its result.
     context.spreadShown = context.cardsShown && !KWin::effects->hasKeyboardGrab()
         && m_cardStage->presentation() == CardPresentation::Spread
-        && !m_cardStage->launcherGuestActive() && !m_cardStage->cardGrabActive();
+        && !m_cardStage->launcherGuestActive() && !m_cardStage->cardGrabActive()
+        && !isSearchSurface(focused);
     // Typing in Spread opens Search beside the centred card with what was
     // typed, as Meta opens it there (INPUT.md § Spread). What follows before
     // Search has the keys goes after it, never to the card behind Spread.
