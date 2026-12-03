@@ -1023,7 +1023,7 @@ private:
     // Where an app that sizes itself was opened, its windows closed a moment ago
     // included, so a window it builds again opens there (keepWhereLaunched).
     QList<ClosedSizer> m_closedSizers;
-    void keepWhereLaunched(KWin::EffectWindow *window); void openWhereLastUsed(KWin::EffectWindow *window); KWin::LogicalOutput *displayLastUsed() const;
+    void keepWhereLaunched(KWin::EffectWindow *window); void openWhereLastUsed(KWin::EffectWindow *window); KWin::LogicalOutput *displayLastUsed() const; void liftMinimizing(KWin::EffectWindow *window);
     [[nodiscard]] bool outputCanOwnCards(const KWin::LogicalOutput *output) const override;
     [[nodiscard]] KWin::Rect activeTargetForDesktopStage(
         KWin::LogicalOutput *output) const override;

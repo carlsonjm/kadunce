@@ -1311,7 +1311,7 @@ void Effect::handleManagedWindowMinimizedChanged()
     // there. Only such a display does: one holding no cards keeps its windows
     // native until a snap or a key asks.
     KWin::LogicalOutput *there = guarded->screen();
-    if (m_releasing || guarded->isMinimized() || !isCardDisplay(there)) return;
+    if (guarded->isMinimized()) liftMinimizing(guarded); if (m_releasing || guarded->isMinimized() || !isCardDisplay(there)) return;
     SessionScope own(this, m_scopedSession, stageKeyFor(there));
     if (!m_cardStage->isActive()) (void)startTabletInCards(guarded);
 }
