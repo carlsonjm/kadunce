@@ -254,10 +254,17 @@ void Effect::keysChangedHands()
     // the focus: they stay only if the person asked for them there.
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
     KWin::Window *target = method ? method->activeWindow() : nullptr;
+    // The text passes through no window at all on its way, as the card put
+    // away lets its field go before the next enables one: the window it had
+    // is kept until another takes it.
+    if (!target) return;
     const QPointer<KWin::Window> had = std::exchange(m_keysWindow, target);
-    if (!method || !method->isVisible() || !m_keysForPerson || m_keysAsked || !target || !had || target == had
+    if (!method->isVisible() || !m_keysForPerson || !had || target == had
         || had->hasTransient(target, true) || target->hasTransient(had, true)) return;
-    if (!keyboardRefusal(*method)) return;
+    const char *refusal = m_keysAsked ? nullptr : keyboardRefusal(*method);
+    qInfo() << "Kadunce keys up for" << had->resourceClass() << "pass to" << target->resourceClass()
+            << (refusal ? "and go down:" : "and stay:") << (refusal ? refusal : m_keysAsked ? "raised by hand" : "its field was tapped");
+    if (!refusal) return;
     m_keysForPerson = false;
     keepUnaskedKeyboardDown();
 }
