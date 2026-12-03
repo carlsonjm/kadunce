@@ -833,7 +833,7 @@ private:
     struct SignInHeld {
         QPointer<KWin::EffectWindow> window;
         std::function<void()> admit;
-    };
+    }; void traceSignInDraws(KWin::EffectWindow *window);
     SignInBurst m_signInBurst;
     QList<SignInHeld> m_signInHeld;
     QTimer m_signInSettle;
