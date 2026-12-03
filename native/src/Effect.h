@@ -1745,7 +1745,7 @@ private:
     struct SignInGlass {
         bool on = false;
         bool clearing = false;
-        bool splashGone = false;
+        bool splashGone = false; bool kdeReopens = false; // KDE itself restarts the saved apps
         QElapsedTimer lastStep;
         QElapsedTimer clearingSince;
         QPointer<KWin::EffectWindow> front;
@@ -1772,7 +1772,7 @@ private:
     void dropSignInGlassSpy();
     void revealSignInFront(KWin::EffectWindow *window);
     void stepSignInGlass(KWin::ScreenPrePaintData &data);
-    [[nodiscard]] float signInGlassStrength() const;
+    [[nodiscard]] float signInGlassStrength() const; [[nodiscard]] bool behindSignInGlassForCardStage() const override { return m_signInGlass.on; }
     [[nodiscard]] bool liesOverSignInGlass(KWin::EffectWindow *window) const;
     [[nodiscard]] bool waitsBehindSignInGlass(KWin::EffectWindow *window, KWin::WindowPaintData &data) const;
     void drawSignInGlass(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
