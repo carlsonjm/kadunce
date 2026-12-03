@@ -344,7 +344,7 @@ public:
     {
         return cards().sizesItselfForCardStage(window);
     }
-    bool behindSignInGlassForCardStage() const override { return cards().behindSignInGlassForCardStage(); }
+    bool comesUpFromSignInForCardStage(const KWin::EffectWindow *window) const override { return cards().comesUpFromSignInForCardStage(window); }
     std::optional<double> inputPanelTopForCardStage(KWin::LogicalOutput *output) const override
     {
         SessionScope scope(m_effect, m_session, m_key);

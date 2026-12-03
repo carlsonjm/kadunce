@@ -354,6 +354,7 @@ void Effect::settleSignIn()
     qInfo() << "Kadunce" << Revision << "the session reopened" << held.size() << "apps; showing" << logNameOf(shown);
     for (const auto &entry : held) {
         if (entry.window->window()) entry.window->window()->setHidden(false);
+        m_signInReleased.append(entry.window);
         entry.admit();
     }
     if (shown && !shown->isDeleted()) KWin::effects->activateWindow(shown);

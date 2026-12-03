@@ -165,7 +165,7 @@ CardStageController::CardStageController(CardStageHost *host)
         // Not one coming up as the sign-in glass clears: an app can come back
         // at a size it was squeezed to for the keys, and growing out of it as
         // the glass goes is seen; it stands at its place at once.
-        const bool grows = !m_host->behindSignInGlassForCardStage()
+        const bool grows = !m_host->comesUpFromSignInForCardStage(window)
             && target.x() <= current.x() && target.y() <= current.y()
             && target.x() + target.width() >= current.x() + current.width()
             && target.y() + target.height() >= current.y() + current.height();

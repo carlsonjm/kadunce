@@ -1772,7 +1772,7 @@ private:
     void dropSignInGlassSpy();
     void revealSignInFront(KWin::EffectWindow *window);
     void stepSignInGlass(KWin::ScreenPrePaintData &data);
-    [[nodiscard]] float signInGlassStrength() const; [[nodiscard]] bool behindSignInGlassForCardStage() const override { return m_signInGlass.on; }
+    [[nodiscard]] float signInGlassStrength() const; QList<QPointer<KWin::EffectWindow>> m_signInReleased; [[nodiscard]] bool comesUpFromSignInForCardStage(const KWin::EffectWindow *window) const override { return m_signInGlass.on && std::any_of(m_signInReleased.cbegin(), m_signInReleased.cend(), [window](const auto &released) { return released.data() == window; }); }
     [[nodiscard]] bool liesOverSignInGlass(KWin::EffectWindow *window) const;
     [[nodiscard]] bool waitsBehindSignInGlass(KWin::EffectWindow *window, KWin::WindowPaintData &data) const;
     void drawSignInGlass(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
