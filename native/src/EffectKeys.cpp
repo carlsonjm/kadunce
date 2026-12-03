@@ -221,6 +221,12 @@ const char *Effect::keyboardRefusal(const KWin::InputMethod &method) const
     // Typing on the keys is asking for them.
     if (const KWin::EffectWindow *panel = KWin::effects->inputPanel();
         panel && panel->frameGeometry().contains(finger)) return nullptr;
+    // A tap on another window, such as the dock icon that brought this one
+    // back, asked this one's field for nothing: the application focused it
+    // on its own as it was shown.
+    if (const KWin::Window *touched = m_inputRouter ? m_inputRouter->latestTouchWindow() : nullptr;
+        touched && touched != target && !touched->hasTransient(target, true) && !target->hasTransient(touched, true))
+        return "the last touch was on another window";
     if (!target->frameGeometry().contains(finger)) return "the last touch was outside its window";
     // A field that asks within a moment of a tap in its own window, made while
     // the keys were up, is the one tapped. The cursor a browser reports then
@@ -239,6 +245,21 @@ const char *Effect::keyboardRefusal(const KWin::InputMethod &method) const
     const double reach = cursor.height() / 2.0;
     if (finger.y() >= cursor.top() - reach && finger.y() <= cursor.bottom() + reach) return nullptr;
     return "the last touch was off the line of its text";
+}
+
+void Effect::keysChangedHands()
+{
+    // Keys up for one window do not pass to the next KWin gives the text to,
+    // as when the card typed into is put away and its neighbour's field takes
+    // the focus: they stay only if the person asked for them there.
+    KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
+    KWin::Window *target = method ? method->activeWindow() : nullptr;
+    const QPointer<KWin::Window> had = std::exchange(m_keysWindow, target);
+    if (!method || !method->isVisible() || !m_keysForPerson || m_keysAsked || !target || !had || target == had
+        || had->hasTransient(target, true) || target->hasTransient(had, true)) return;
+    if (!keyboardRefusal(*method)) return;
+    m_keysForPerson = false;
+    keepUnaskedKeyboardDown();
 }
 
 void Effect::keepUnaskedKeyboardDown()
@@ -292,7 +313,7 @@ void Effect::keepUnaskedKeyboardDown()
     if (m_keysForPerson) return;
     const char *refusal = keyboardRefusal(*method);
     if (!refusal) {
-        m_keysForPerson = true;
+        m_keysForPerson = true; m_keysWindow = method->activeWindow();
         m_keysAsked = keyboardJustAsked();
         if (KWin::EffectWindow *panel = KWin::effects->inputPanel())
             KWin::effects->addRepaint(panel->expandedGeometry().toAlignedRect());

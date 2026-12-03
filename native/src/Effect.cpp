@@ -598,7 +598,7 @@ Effect::Effect()
     if (KWin::InputMethod *method = KWin::kwinApp()->inputMethod()) {
         // Before the room is made: a keyboard put back down takes no room.
         connect(method, &KWin::InputMethod::visibleChanged, this,
-                &Effect::keepUnaskedKeyboardDown);
+                &Effect::keepUnaskedKeyboardDown); connect(method, &KWin::InputMethod::activeWindowChanged, this, &Effect::keysChangedHands);
         // After the decision above: keys it put back down lend nothing, and
         // keys it keeps drawing on their way out still do.
         connect(method, &KWin::InputMethod::visibleChanged, this,
