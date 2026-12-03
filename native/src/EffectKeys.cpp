@@ -251,9 +251,10 @@ const char *Effect::keyboardRefusal(const KWin::InputMethod &method) const
 bool Effect::keysStillFor(const KWin::Window *target) const
 {
     // The window the keys were found asked for, or one of its own popups.
+    // Keys sent away are nobody's while they go.
     const KWin::Window *had = m_keysWindow.data();
-    return m_keysAsked || !target || !had || target == had
-        || had->hasTransient(target, true) || target->hasTransient(had, true);
+    return !m_keysSentAway.isValid() && (m_keysAsked || !target || !had || target == had
+        || had->hasTransient(target, true) || target->hasTransient(had, true));
 }
 
 void Effect::keysChangedHands()
@@ -278,16 +279,57 @@ void Effect::passKeys(KWin::InputMethod &method, KWin::Window *target)
         m_keysWindow = target;
         return;
     }
-    // Put away sliding down (EffectPaint.cpp), not cut from the screen.
-    method.hide();
-    if (m_leavingKeys && !m_keysSentDown.isValid()) m_keysSentDown.start();
+    sendKeysAway(method);
 }
 
 namespace
 {
-// Keys Kadunce puts away slide down within the Keyboard's own hand-over
+// Keys Kadunce slides down itself go within the Keyboard's own hand-over
 // wait, so the dock comes up after them.
 constexpr int KeysSentDownMs = 150;
+// How long the Keyboard has to put away keys sent away before Kadunce does:
+// longer than its slide at Plasma's slowest ordinary speed.
+constexpr int KeysSentAwayLimitMs = 700;
+}
+
+void Effect::sendKeysAway(KWin::InputMethod &method)
+{
+    // Keys put away for a window that did not ask go as the Keyboard's Hide
+    // key sends them: it is told (keysSentAway), slides them out while they
+    // stay shown, and hides them itself, so the dock returns after them. The
+    // compositor hiding them here would cut them from the screen, since the
+    // Keyboard is told nothing while the next window's field still holds it.
+    if (m_keysSentAway.isValid()) return;
+    constexpr double KeysOnScreen = 8.0;
+    KWin::EffectWindow *panel = KWin::effects->inputPanel();
+    const KWin::LogicalOutput *screen = panel ? panel->screen() : nullptr;
+    // Keys already out of view have nothing to slide.
+    if (!panel || panel->isDeleted() || !screen
+        || KWin::RectF(panel->frameGeometry()).intersected(KWin::RectF(screen->geometry())).height() < KeysOnScreen) {
+        method.hide();
+        return;
+    }
+    // Shown again, they are drawn as any keys are until the Keyboard hides them.
+    m_keysSentDown.invalidate();
+    disconnect(m_leavingKeysUnmap);
+    m_leavingKeysLimit.stop();
+    m_leavingKeys.reset();
+    m_leavingPanel.clear();
+    m_keysSentAway.start();
+    qInfo() << "Kadunce sends the keys away through the Keyboard";
+    Q_EMIT keysSentAway();
+    QTimer::singleShot(KeysSentAwayLimitMs, this, [this, sent = m_keysSentAway.msecsSinceReference()] {
+        // Hidden since, or sent away again: nothing is left of this sending.
+        if (!m_keysSentAway.isValid() || m_keysSentAway.msecsSinceReference() != sent) return;
+        m_keysSentAway.invalidate();
+        KWin::InputMethod *shown = KWin::kwinApp()->inputMethod();
+        if (!shown || !shown->isVisible()) return;
+        // A keyboard that does not listen: Kadunce slides them down itself
+        // (EffectPaint.cpp), not cut from the screen.
+        qInfo() << "Kadunce puts away keys the Keyboard left up";
+        shown->hide();
+        if (m_leavingKeys && !m_keysSentDown.isValid()) m_keysSentDown.start();
+    });
 }
 
 bool Effect::stepKeysSentDown()
@@ -302,9 +344,8 @@ bool Effect::stepKeysSentDown()
 
 bool Effect::slideKeysSentDown(KWin::EffectWindow *window, KWin::WindowPaintData &data) const
 {
-    // Keys put away for a window that did not ask leave as the Keyboard's own
-    // do, sliding down past the screen's edge. The Keyboard is not told: the
-    // field it types into is still there.
+    // Keys a keyboard left up after they were sent away (sendKeysAway) leave
+    // as the Keyboard's own do, sliding down past the screen's edge.
     if (!m_keysSentDown.isValid() || !m_leavingKeys || window != m_leavingPanel) return false;
     const double t = std::clamp(double(m_keysSentDown.elapsed()) / std::max(1, motion(KeysSentDownMs)), 0.0, 1.0);
     data.setYTranslation(window->frameGeometry().height() * t * t * t);
@@ -321,6 +362,7 @@ void Effect::keepUnaskedKeyboardDown()
                 << (method->activeWindow() ? method->activeWindow()->resourceClass() : QString())
                 << "; up for" << (m_keysForPerson && m_keysWindow ? m_keysWindow->resourceClass() : QString());
     if (!method || !method->isVisible()) {
+        m_keysSentAway.invalidate();
         // Hidden with its picture still there, as an application asking for
         // the keys to go does: drawn on while the keyboard takes them out.
         KWin::EffectWindow *panel = KWin::effects->inputPanel();
@@ -357,14 +399,13 @@ void Effect::keepUnaskedKeyboardDown()
         m_keysAsked = true;
     }
     // Back before they were out for another window that did not ask: they
-    // go on leaving, so the keys slide away before the dock comes back.
+    // are sent away, so the keys slide out before the dock comes back.
     if (m_leavingKeys && m_keysForPerson) {
         KWin::Window *now = method->activeWindow();
         if (!keysStillFor(now) && keyboardRefusal(*method)) {
             qInfo() << "Kadunce keys leaving" << (m_keysWindow ? m_keysWindow->resourceClass() : QString())
                     << "go on leaving; not asked for by" << (now ? now->resourceClass() : QString());
-            method->hide();
-            if (!m_keysSentDown.isValid()) m_keysSentDown.start();
+            sendKeysAway(*method);
             return;
         }
     }

@@ -323,7 +323,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     Q_SCRIPTABLE void workspaceContextChanged();
-    Q_SCRIPTABLE void bridgeUnavailable();
+    Q_SCRIPTABLE void bridgeUnavailable(); Q_SCRIPTABLE void keysSentAway(); // the Keyboard puts its keys away
     Q_SCRIPTABLE void placementSettled(const QString &requestToken, const QString &windowId, bool placed);
     Q_SCRIPTABLE void appBroughtBack(const QString &requestToken, const QString &appId,
                                      const QString &windowId, bool placed);
@@ -1414,7 +1414,7 @@ private:
     // so; held no longer than its longest wait (900 ms after the Tette Dot)
     // plus the slide itself.
     std::unique_ptr<KWin::EffectWindowVisibleRef> m_leavingKeys;
-    QPointer<KWin::EffectWindow> m_leavingPanel; QElapsedTimer m_keysSentDown; bool stepKeysSentDown(); bool slideKeysSentDown(KWin::EffectWindow *window, KWin::WindowPaintData &data) const; // keys Kadunce put away slide down
+    QPointer<KWin::EffectWindow> m_leavingPanel; QElapsedTimer m_keysSentDown; bool stepKeysSentDown(); bool slideKeysSentDown(KWin::EffectWindow *window, KWin::WindowPaintData &data) const; QElapsedTimer m_keysSentAway; void sendKeysAway(KWin::InputMethod &method); // keys sent away: the Keyboard slides them out, or Kadunce does
     QMetaObject::Connection m_leavingKeysUnmap;
     QTimer m_leavingKeysLimit;
     void releaseLeavingKeys();
