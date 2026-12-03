@@ -973,7 +973,7 @@ private:
     QPointer<KWin::EffectWindow> m_peekShifted; QRect m_peekHome;
     QTimer m_peekStay;
     bool peekShift(KWin::EffectWindow *window, KWin::LogicalOutput *output, const KWin::Rect &current, const KWin::Rect &target);
-    void endPeekShift();
+    void endPeekShift(bool home = false); // home: back where it stood before the panel came, at its own size
     // The Active card drawn from the place it stood to the place the work
     // area gives it now, in step with the panel sliding in or out beside it:
     // the panel's own duration and curve. It is drawn into the moving place

@@ -111,7 +111,8 @@ bool Effect::keyboardTypesIntoForCardStage(
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
     const KWin::Window *target = method ? method->activeWindow() : nullptr;
     const KWin::Window *client = window ? window->window() : nullptr;
-    return target && client && (target == client || client->hasTransient(target, true));
+    // Keys found asked for another window lend this one no room.
+    return target && client && (target == client || client->hasTransient(target, true)) && keysStillFor(target);
 }
 
 void Effect::keyboardHeading(double height, int durationMs)
@@ -221,6 +222,12 @@ const char *Effect::keyboardRefusal(const KWin::InputMethod &method) const
     // Typing on the keys is asking for them.
     if (const KWin::EffectWindow *panel = KWin::effects->inputPanel();
         panel && panel->frameGeometry().contains(finger)) return nullptr;
+    // A tap on another window, such as the dock icon that brought this one
+    // back, asked this one's field for nothing: the application focused it
+    // on its own as it was shown.
+    if (const KWin::Window *touched = m_inputRouter ? m_inputRouter->latestTouchWindow() : nullptr;
+        touched && touched != target && !touched->hasTransient(target, true) && !target->hasTransient(touched, true))
+        return "the last touch was on another window";
     if (!target->frameGeometry().contains(finger)) return "the last touch was outside its window";
     // A field that asks within a moment of a tap in its own window, made while
     // the keys were up, is the one tapped. The cursor a browser reports then
@@ -241,12 +248,121 @@ const char *Effect::keyboardRefusal(const KWin::InputMethod &method) const
     return "the last touch was off the line of its text";
 }
 
+bool Effect::keysStillFor(const KWin::Window *target) const
+{
+    // The window the keys were found asked for, or one of its own popups.
+    // Keys sent away are nobody's while they go.
+    const KWin::Window *had = m_keysWindow.data();
+    return !m_keysSentAway.isValid() && (m_keysAsked || !target || !had || target == had
+        || had->hasTransient(target, true) || target->hasTransient(had, true));
+}
+
+void Effect::keysChangedHands()
+{
+    // Keys up for one window do not pass to the next KWin gives the text to,
+    // as when the card typed into is put away and its neighbour's field takes
+    // the focus: they stay only if the person asked for them there. Keys that
+    // go and come back for the other window are read where they come back.
+    KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
+    KWin::Window *target = method ? method->activeWindow() : nullptr;
+    if (!method || !method->isVisible() || !m_keysForPerson || keysStillFor(target)) return;
+    passKeys(*method, target);
+}
+
+void Effect::passKeys(KWin::InputMethod &method, KWin::Window *target)
+{
+    const char *refusal = keyboardRefusal(method);
+    qInfo() << "Kadunce keys up for" << (m_keysWindow ? m_keysWindow->resourceClass() : QString())
+            << "pass to" << target->resourceClass() << (refusal ? "and go down:" : "and stay:")
+            << (refusal ? refusal : "its field was tapped");
+    if (!refusal) {
+        m_keysWindow = target;
+        return;
+    }
+    sendKeysAway(method);
+}
+
+namespace
+{
+// Keys Kadunce slides down itself go within the Keyboard's own hand-over
+// wait, so the dock comes up after them.
+constexpr int KeysSentDownMs = 150;
+// How long the Keyboard has to put away keys sent away before Kadunce does:
+// longer than its slide at Plasma's slowest ordinary speed.
+constexpr int KeysSentAwayLimitMs = 700;
+}
+
+void Effect::sendKeysAway(KWin::InputMethod &method)
+{
+    // Keys put away for a window that did not ask go as the Keyboard's Hide
+    // key sends them: it is told (keysSentAway), slides them out while they
+    // stay shown, and hides them itself, so the dock returns after them. The
+    // compositor hiding them here would cut them from the screen, since the
+    // Keyboard is told nothing while the next window's field still holds it.
+    if (m_keysSentAway.isValid()) return;
+    constexpr double KeysOnScreen = 8.0;
+    KWin::EffectWindow *panel = KWin::effects->inputPanel();
+    const KWin::LogicalOutput *screen = panel ? panel->screen() : nullptr;
+    // Keys already out of view have nothing to slide.
+    if (!panel || panel->isDeleted() || !screen
+        || KWin::RectF(panel->frameGeometry()).intersected(KWin::RectF(screen->geometry())).height() < KeysOnScreen) {
+        method.hide();
+        return;
+    }
+    // Shown again, they are drawn as any keys are until the Keyboard hides them.
+    m_keysSentDown.invalidate();
+    disconnect(m_leavingKeysUnmap);
+    m_leavingKeysLimit.stop();
+    m_leavingKeys.reset();
+    m_leavingPanel.clear();
+    m_keysSentAway.start();
+    qInfo() << "Kadunce sends the keys away through the Keyboard";
+    Q_EMIT keysSentAway();
+    QTimer::singleShot(KeysSentAwayLimitMs, this, [this, sent = m_keysSentAway.msecsSinceReference()] {
+        // Hidden since, or sent away again: nothing is left of this sending.
+        if (!m_keysSentAway.isValid() || m_keysSentAway.msecsSinceReference() != sent) return;
+        m_keysSentAway.invalidate();
+        KWin::InputMethod *shown = KWin::kwinApp()->inputMethod();
+        if (!shown || !shown->isVisible()) return;
+        // A keyboard that does not listen: Kadunce slides them down itself
+        // (EffectPaint.cpp), not cut from the screen.
+        qInfo() << "Kadunce puts away keys the Keyboard left up";
+        shown->hide();
+        if (m_leavingKeys && !m_keysSentDown.isValid()) m_keysSentDown.start();
+    });
+}
+
+bool Effect::stepKeysSentDown()
+{
+    // Frames come while they slide; once out of view they are let go.
+    if (!m_keysSentDown.isValid()) return false;
+    if (m_leavingKeys && m_keysSentDown.elapsed() < motion(KeysSentDownMs)) return true;
+    m_keysSentDown.invalidate();
+    releaseLeavingKeys();
+    return false;
+}
+
+bool Effect::slideKeysSentDown(KWin::EffectWindow *window, KWin::WindowPaintData &data) const
+{
+    // Keys a keyboard left up after they were sent away (sendKeysAway) leave
+    // as the Keyboard's own do, sliding down past the screen's edge.
+    if (!m_keysSentDown.isValid() || !m_leavingKeys || window != m_leavingPanel) return false;
+    const double t = std::clamp(double(m_keysSentDown.elapsed()) / std::max(1, motion(KeysSentDownMs)), 0.0, 1.0);
+    data.setYTranslation(window->frameGeometry().height() * t * t * t);
+    return true;
+}
+
 void Effect::keepUnaskedKeyboardDown()
 {
     // Decided once for each time the keys come up: a client that enables its
     // field again with every keystroke must not have each one read afresh.
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
+    if (method)
+        qInfo() << "Kadunce keys" << (method->isVisible() ? "shown" : "hidden") << "with the text in"
+                << (method->activeWindow() ? method->activeWindow()->resourceClass() : QString())
+                << "; up for" << (m_keysForPerson && m_keysWindow ? m_keysWindow->resourceClass() : QString());
     if (!method || !method->isVisible()) {
+        m_keysSentAway.invalidate();
         // Hidden with its picture still there, as an application asking for
         // the keys to go does: drawn on while the keyboard takes them out.
         KWin::EffectWindow *panel = KWin::effects->inputPanel();
@@ -282,17 +398,33 @@ void Effect::keepUnaskedKeyboardDown()
         m_keysTypedAway = false;
         m_keysAsked = true;
     }
+    // Back before they were out for another window that did not ask: they
+    // are sent away, so the keys slide out before the dock comes back.
+    if (m_leavingKeys && m_keysForPerson) {
+        KWin::Window *now = method->activeWindow();
+        if (!keysStillFor(now) && keyboardRefusal(*method)) {
+            qInfo() << "Kadunce keys leaving" << (m_keysWindow ? m_keysWindow->resourceClass() : QString())
+                    << "go on leaving; not asked for by" << (now ? now->resourceClass() : QString());
+            sendKeysAway(*method);
+            return;
+        }
+    }
     // Back before they were out: the same keys, still the person's.
     if (m_leavingKeys) {
+        m_keysSentDown.invalidate();
         disconnect(m_leavingKeysUnmap);
         m_leavingKeysLimit.stop();
         m_leavingKeys.reset();
         m_leavingPanel.clear();
     }
-    if (m_keysForPerson) return;
+    if (m_keysForPerson) {
+        // The same keys back for another window are that window's to ask for.
+        if (KWin::Window *target = method->activeWindow(); !keysStillFor(target)) passKeys(*method, target);
+        return;
+    }
     const char *refusal = keyboardRefusal(*method);
     if (!refusal) {
-        m_keysForPerson = true;
+        m_keysForPerson = true; m_keysWindow = method->activeWindow();
         m_keysAsked = keyboardJustAsked();
         if (KWin::EffectWindow *panel = KWin::effects->inputPanel())
             KWin::effects->addRepaint(panel->expandedGeometry().toAlignedRect());
@@ -319,6 +451,10 @@ bool isRealKeyboard(const KWin::InputDevice *device)
 struct Effect::TypedKeyboardSpy final : KWin::InputEventSpy {
     Effect *effect;
     explicit TypedKeyboardSpy(Effect *e) : effect(e) {}
+    // Where the person last pointed or touched, whichever came last: Search
+    // and a new app open on that display (displayLastUsed).
+    void pointerMotion(KWin::PointerMotionEvent *event) override { effect->m_lastInputPoint = event->position; }
+    void touchDown(KWin::TouchDownEvent *event) override { effect->m_lastInputPoint = event->pos; }
     void keyboardKey(KWin::KeyboardKeyEvent *event) override
     {
         if (event->state != KWin::KeyboardKeyState::Pressed
@@ -498,10 +634,13 @@ bool Effect::answerKey(int key, Qt::KeyboardModifiers modifiers, bool repeat, co
     context.held = focused && (m_desktopStage->managesWindow(focused) || sessionHolding(focused));
     context.stacked = context.cardsShown && m_cardStage->presentation() == CardPresentation::Active
         && m_cardStage->stackFrontToBack(m_cardStage->activeCardIdentity()).size() > 1;
-    // Plain keys go to an effect holding the keyboard, as Table does while open.
+    // Plain keys go to an effect holding the keyboard, as Table does while open,
+    // and to Search when it has them: over an empty Spread it floats rather
+    // than taking a card's place, and its Enter opens its result.
     context.spreadShown = context.cardsShown && !KWin::effects->hasKeyboardGrab()
         && m_cardStage->presentation() == CardPresentation::Spread
-        && !m_cardStage->launcherGuestActive() && !m_cardStage->cardGrabActive();
+        && !m_cardStage->launcherGuestActive() && !m_cardStage->cardGrabActive()
+        && !isSearchSurface(focused);
     // Typing in Spread opens Search beside the centred card with what was
     // typed, as Meta opens it there (INPUT.md § Spread). What follows before
     // Search has the keys goes after it, never to the card behind Spread.

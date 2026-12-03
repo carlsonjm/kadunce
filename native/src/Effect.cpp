@@ -598,7 +598,7 @@ Effect::Effect()
     if (KWin::InputMethod *method = KWin::kwinApp()->inputMethod()) {
         // Before the room is made: a keyboard put back down takes no room.
         connect(method, &KWin::InputMethod::visibleChanged, this,
-                &Effect::keepUnaskedKeyboardDown);
+                &Effect::keepUnaskedKeyboardDown); connect(method, &KWin::InputMethod::activeWindowChanged, this, &Effect::keysChangedHands);
         // After the decision above: keys it put back down lend nothing, and
         // keys it keeps drawing on their way out still do.
         connect(method, &KWin::InputMethod::visibleChanged, this,
@@ -1311,7 +1311,7 @@ void Effect::handleManagedWindowMinimizedChanged()
     // there. Only such a display does: one holding no cards keeps its windows
     // native until a snap or a key asks.
     KWin::LogicalOutput *there = guarded->screen();
-    if (m_releasing || guarded->isMinimized() || !isCardDisplay(there)) return;
+    if (guarded->isMinimized()) liftMinimizing(guarded); if (m_releasing || guarded->isMinimized() || !isCardDisplay(there)) return;
     SessionScope own(this, m_scopedSession, stageKeyFor(there));
     if (!m_cardStage->isActive()) (void)startTabletInCards(guarded);
 }
@@ -1400,7 +1400,7 @@ void Effect::handleWindowAdded(KWin::EffectWindow *window)
     }
     // A window a saved layout or a bring-back waits for is claimed before it
     // is admitted.
-    keepWhereLaunched(window);
+    openWhereLastUsed(window); keepWhereLaunched(window);
     if (!claimLayoutWindow(window)) claimBroughtBackWindow(window);
     connectManagedWindow(window);
     // Should a layout take it, it is unseen until it has drawn its pane.

@@ -225,11 +225,14 @@ void CardStageController::followWorkArea(bool now)
             settleCardsInActivePlace(std::exchange(m_workAreaShrunk, {}));
         }
         // The Active card made smaller, then Spread opened over it: it has
-        // the whole place back before it is picked again.
+        // the whole place back before it is picked again. Only ever grown
+        // there: room a panel takes while Spread is open never shrinks it.
         if (m_presentation == CardPresentation::Spread && !spreadClosing() && m_activeRestore.valid
             && window && !window->isDeleted() && window->window() && window->screen() == tablet
             && !m_host->sizesItselfForCardStage(window)
-            && window->window()->moveResizeGeometry().toRect() != activePlacement(tablet)) {
+            && window->window()->moveResizeGeometry().toRect() != activePlacement(tablet)
+            && (window->window()->moveResizeGeometry().width() < activePlacement(tablet).width()
+                || window->window()->moveResizeGeometry().height() < activePlacement(tablet).height())) {
             m_workAreaFollow.reset();
             m_workAreaStep.stop();
             settleCardsInActivePlace({window}, tablet, KWin::RectF(activePlacement(tablet)));
@@ -237,8 +240,11 @@ void CardStageController::followWorkArea(bool now)
     }
     // A card moved with a peeking panel that is no longer the one shown
     // goes back into its place at once.
+    // Spread opening over it puts it back where it stood: the panel comes
+    // over Spread's cards and takes no room, so making it smaller only to
+    // grow it again would show in Spread as the card sliding and resizing.
     if (m_peekShifted && (m_presentation != CardPresentation::Active || m_peekShifted != window))
-        endPeekShift();
+        endPeekShift(m_presentation == CardPresentation::Spread && m_peekShifted == window);
     if (m_presentation != CardPresentation::Active || !m_activeRestore.valid
         || !window || window->isDeleted() || !window->window() || !tablet) return;
     auto *client = window->window();
@@ -350,7 +356,7 @@ bool CardStageController::peekShift(KWin::EffectWindow *window, KWin::LogicalOut
     return true;
 }
 
-void CardStageController::endPeekShift()
+void CardStageController::endPeekShift(bool home)
 {
     // A panel that stayed, or a card no longer shown: it stands in the place
     // the work area gives, made smaller for real.
@@ -359,8 +365,11 @@ void CardStageController::endPeekShift()
     auto *output = m_host->tabletOutputForCardStage();
     if (!window || window->isDeleted() || !window->window() || !output) return;
     if (m_workAreaFollow && m_workAreaFollow->window == window) { m_workAreaFollow.reset(); m_workAreaStep.stop(); }
-    const KWin::Rect place = activePlacement(output);
-    qInfo() << "Kadunce Active card" << logNameOf(window) << "moved with a panel now stands in its place" << place;
+    const KWin::Rect place = home && !m_peekHome.isEmpty()
+        ? KWin::Rect(m_peekHome.x(), m_peekHome.y(), m_peekHome.width(), m_peekHome.height())
+        : activePlacement(output);
+    qInfo() << "Kadunce Active card" << logNameOf(window) << "moved with a panel now stands"
+            << (home ? "where it stood before, for Spread," : "in its place") << place;
     QScopedValueRollback<bool> applying(m_applyingWindowState, true);
     window->window()->moveResize(KWin::RectF(place));
     KWin::effects->addRepaintFull();

@@ -237,7 +237,10 @@ bool Effect::openingsWait()
         if ((it->card || it->woken) && it->seenAt >= 0 && it->since.elapsed() - it->seenAt < it->rise()) waits = true;
         if (it->asked && it->seenAt < 0) {
             const QRectF frame(window->frameGeometry());
-            const QRectF asked(window->window()->moveResizeGeometry());
+            // Judged against the pane its layout placed it in, not where KWin
+            // asks it now: KWin's placement can ask it back to the centre of
+            // the screen, and it must not be shown opening there.
+            const QRectF asked = it->pane.isValid() ? it->pane : QRectF(window->window()->moveResizeGeometry());
             const bool inPlace = openedStandsInPlace(it->size.width(), it->size.height(),
                                                      revealBox(frame), revealBox(asked));
             if (openedStaysUnseen(inPlace, it->since.elapsed())) {

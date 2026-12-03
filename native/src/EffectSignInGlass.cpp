@@ -97,14 +97,30 @@ void Effect::beginSignInGlass(bool windowsOpen)
     // with no splash, the glass itself comes up from black, alike.
     if (!splashRuns()) m_signInGlass.fromBlack.start();
     m_signInGlassCap.setSingleShot(true);
-    connect(&m_signInGlassCap, &QTimer::timeout, this, [this] { clearSignInGlass("its time ran out"); });
+    connect(&m_signInGlassCap, &QTimer::timeout, this, [this] {
+        // Apps already back and held out of sight come up as the glass
+        // clears, not a second after it onto an empty screen: one still
+        // awaited joins later as any app opening does.
+        if (!m_signInHeld.isEmpty()) {
+            qInfo() << "Kadunce" << Revision << "the sign-in glass ran out of time with" << m_signInHeld.size()
+                    << "apps held; they come up now";
+            m_signInSettle.stop();
+            m_signInBurst.end();
+            settleSignIn();
+            if (m_signInGlass.clearing) return;
+        }
+        clearSignInGlass("its time ran out");
+    });
     m_signInGlassCap.start(SignInGlassLongestMs);
     // Once the splash has gone, a sign-in with nothing coming back clears
     // after the burst's own quiet. One whose session saved apps waits for
     // the first of them a while longer, as a cold app can take seconds to
     // draw its first window (SignInBurst.h).
     QFile saved(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/ksmserverrc"));
-    const int reopens = saved.open(QIODevice::ReadOnly | QIODevice::Text) ? sessionReopens(QString::fromUtf8(saved.readAll())) : 0;
+    // KDE's file can say none while apps that start with the session still
+    // come back as they stood, so what Kadunce remembered counts as well.
+    const int reopens = std::max<int>(saved.open(QIODevice::ReadOnly | QIODevice::Text) ? sessionReopens(QString::fromUtf8(saved.readAll())) : 0,
+        m_memory.hasOffer() ? int(m_memory.offered->windows.size()) : 0);
     m_signInGlassQuiet.setSingleShot(true);
     connect(&m_signInGlassQuiet, &QTimer::timeout, this, [this, reopens] {
         const qint64 now = steadyMs() - m_sessionStartedMs;
@@ -137,6 +153,13 @@ void Effect::clearSignInGlass(const char *why)
     m_signInGlassQuiet.stop();
     dropSignInGlassSpy();
     qInfo() << "Kadunce" << Revision << "clears the sign-in glass:" << why;
+    // Apps back and held out of sight come up with it, whatever cleared it,
+    // never after it onto an open desktop.
+    if (!m_signInHeld.isEmpty()) {
+        m_signInSettle.stop();
+        m_signInBurst.end();
+        settleSignIn();
+    }
     KWin::effects->addRepaintFull();
 }
 

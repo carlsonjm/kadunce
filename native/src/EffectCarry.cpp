@@ -1601,7 +1601,11 @@ const char *Effect::bentoMotionEnd(const BentoMotion &m) const
     if (window->isMinimized()) return "minimized";
     if (QRectF(m.output->geometry()) != m.outputGeometry) return "display changed";
     if (window->window()->moveResizeOutput() != m.output) return "left the display";
-    if (!landsAt(QRectF(window->window()->moveResizeGeometry()), m.to)) return "asked elsewhere";
+    // KWin's own placement can ask a window just opened back to its centred
+    // spot after its layout has placed it; it stays unseen, still bound for
+    // its pane, until the layout asks it there again.
+    if (!landsAt(QRectF(window->window()->moveResizeGeometry()), m.to)
+        && !(m.waitsFor == window && openingUnseen(window))) return "asked elsewhere";
     // A pane is drawn moving only while its layout is what the display
     // presents; one that left it, or a layout gone into Spread, is drawn as
     // what it is now.
@@ -1780,6 +1784,8 @@ void Effect::animateBentoLayout(KWin::LogicalOutput *output,
         // closing, still has its card's size: it stands in its place, its
         // picture fitted there, until its client draws that place. So does
         // the window just opened.
+        if (w == opening && to[i].isValid())
+            for (Opening &o : m_opening) if (o.window == w) o.pane = to[i];
         const bool standsInPlace = still && w != m_carriedWindow && w != m_settlingWindow
             && (!from[i].isValid() || w == opening) && w->window()->moveResizeOutput() == output
             && QRectF(w->window()->moveResizeGeometry()) == to[i] && to[i].isValid();

@@ -323,7 +323,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     Q_SCRIPTABLE void workspaceContextChanged();
-    Q_SCRIPTABLE void bridgeUnavailable();
+    Q_SCRIPTABLE void bridgeUnavailable(); Q_SCRIPTABLE void keysSentAway(); // the Keyboard puts its keys away
     Q_SCRIPTABLE void placementSettled(const QString &requestToken, const QString &windowId, bool placed);
     Q_SCRIPTABLE void appBroughtBack(const QString &requestToken, const QString &appId,
                                      const QString &windowId, bool placed);
@@ -445,7 +445,7 @@ private:
     // unseen until it has drawn that pane, and then shows where the panes
     // that made room have drawn back (PaneReveal.h).
     struct Opening {
-        QPointer<KWin::EffectWindow> window, over; QElapsedTimer since; QSizeF size; QRectF from; [[nodiscard]] int rise() const;
+        QPointer<KWin::EffectWindow> window, over; QElapsedTimer since; QSizeF size; QRectF from, pane; [[nodiscard]] int rise() const; // pane: where its layout placed it
         bool asked = false, reported = false, card = false, keys = false, woken = false; qint64 seenAt = -1, kept = 0;
     };
     struct OpeningArrival { QRectF shown; QPointF offset; QPointer<KWin::EffectWindow> over; bool opening = false, beside = false; const char *how = ""; };
@@ -833,7 +833,7 @@ private:
     struct SignInHeld {
         QPointer<KWin::EffectWindow> window;
         std::function<void()> admit;
-    };
+    }; void traceSignInDraws(KWin::EffectWindow *window);
     SignInBurst m_signInBurst;
     QList<SignInHeld> m_signInHeld;
     QTimer m_signInSettle;
@@ -1023,7 +1023,7 @@ private:
     // Where an app that sizes itself was opened, its windows closed a moment ago
     // included, so a window it builds again opens there (keepWhereLaunched).
     QList<ClosedSizer> m_closedSizers;
-    void keepWhereLaunched(KWin::EffectWindow *window);
+    void keepWhereLaunched(KWin::EffectWindow *window); void openWhereLastUsed(KWin::EffectWindow *window); KWin::LogicalOutput *displayLastUsed() const; void liftMinimizing(KWin::EffectWindow *window);
     [[nodiscard]] bool outputCanOwnCards(const KWin::LogicalOutput *output) const override;
     [[nodiscard]] KWin::Rect activeTargetForDesktopStage(
         KWin::LogicalOutput *output) const override;
@@ -1384,7 +1384,7 @@ private:
     // Set once keys on screen are found asked for, and held until they go.
     // Until then they are not drawn, so keys raised for nobody are never seen
     // for the frame the compositor can paint before the decision reaches it.
-    bool m_keysForPerson = false;
+    bool m_keysForPerson = false; QPointer<KWin::Window> m_keysWindow; void keysChangedHands(); [[nodiscard]] bool keysStillFor(const KWin::Window *target) const; void passKeys(KWin::InputMethod &method, KWin::Window *target); // keys do not pass to the next window
     // Whether the keys on screen came through raiseKeyboard, the person's own
     // request; and whether a real keyboard typing sent them away, until gone.
     bool m_keysAsked = false;
@@ -1414,7 +1414,7 @@ private:
     // so; held no longer than its longest wait (900 ms after the Tette Dot)
     // plus the slide itself.
     std::unique_ptr<KWin::EffectWindowVisibleRef> m_leavingKeys;
-    QPointer<KWin::EffectWindow> m_leavingPanel;
+    QPointer<KWin::EffectWindow> m_leavingPanel; QElapsedTimer m_keysSentDown; bool stepKeysSentDown(); bool slideKeysSentDown(KWin::EffectWindow *window, KWin::WindowPaintData &data) const; QElapsedTimer m_keysSentAway; void sendKeysAway(KWin::InputMethod &method); // keys sent away: the Keyboard slides them out, or Kadunce does
     QMetaObject::Connection m_leavingKeysUnmap;
     QTimer m_leavingKeysLimit;
     void releaseLeavingKeys();
@@ -1898,7 +1898,7 @@ private:
     QPointer<KWin::EffectWindow> m_lastActiveApplication;
     // A display's desktop clicked since an application last held focus, where
     // Search floats next.
-    QPointer<KWin::LogicalOutput> m_desktopInUse;
+    QPointer<KWin::LogicalOutput> m_desktopInUse; std::optional<QPointF> m_lastInputPoint; // last pointer move or touch
     // The keys coming back from Gooseberry's notes as Spread covers them.
     NotesKeysReturn m_notesKeysReturn;
     // The keys coming back from Search as it closes over Spread, told the

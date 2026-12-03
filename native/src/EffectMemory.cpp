@@ -293,8 +293,12 @@ bool Effect::holdForSignIn(KWin::EffectWindow *window, const std::function<void(
         return true;
     // A bring-back or a saved layout places its own windows.
     if (m_bringBack || m_layoutRun || !window->window() || !rememberedAtSignOut(window)) return false;
+    // Only behind the glass: once it has gone, an app is never kept out of
+    // sight on an open desktop, and comes up as any app opening does.
+    if (!m_signInGlass.on || m_signInGlass.clearing) return false;
     if (!m_signInBurst.arrive(steadyMs() - m_sessionStartedMs)) return false;
     window->window()->setHidden(true);
+    traceSignInDraws(window);
     m_signInHeld.append({window, admit});
     // The burst, not the splash's quiet, now says when the glass clears.
     m_signInGlassQuiet.stop();
@@ -302,6 +306,21 @@ bool Effect::holdForSignIn(KWin::EffectWindow *window, const std::function<void(
     qInfo() << "Kadunce" << Revision << "keeps" << logNameOf(window) << "out of sight as the session reopens it;"
             << m_signInBurst.count() << "so far";
     return true;
+}
+
+void Effect::traceSignInDraws(KWin::EffectWindow *window)
+{
+    // What a window the session reopens draws, held out of sight and once
+    // shown, so a window shown empty says when its picture came.
+    auto *watch = new QObject(this);
+    QTimer::singleShot(15000, watch, &QObject::deleteLater);
+    auto lines = std::make_shared<int>(0);
+    connect(window, &KWin::EffectWindow::windowDamaged, watch, [this, lines](KWin::EffectWindow *drawn) {
+        if (++*lines > 40 || !drawn || !drawn->window()) return;
+        qInfo() << "Kadunce" << Revision << "sign-in" << logNameOf(drawn) << "draws at"
+                << (steadyMs() - m_sessionStartedMs) << "ms," << (drawn->window()->isHidden() ? "held" : "shown")
+                << "frame" << drawn->frameGeometry();
+    });
 }
 
 void Effect::settleSignIn()

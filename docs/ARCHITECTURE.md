@@ -220,13 +220,14 @@ ownership from paint state.
 | Native desktop move/resize | KWin, unless exact Kadunce takeover proof succeeds |
 | Pointer press on a Plasma panel | Plasma through release |
 | Contact inside a companion guest | Guest through release |
-| Contact outside an open guest on the card display | Kadunce; stationary release may dismiss, movement cancels dismissal |
+| Contact outside an open guest on the card display | Kadunce; stationary release may dismiss, movement cancels |
 | Contact on Spread or Active chrome | Kadunce through the semantic transaction |
-| Provisional bottom-edge touch | Client until deliberate upward intent and successful native cancellation |
-| Foreign or unmatched release | Original route; it cannot activate a card |
-| Open Table | Kadunce: the keys grabbed and every touch Table's; a name being typed takes text focus |
-| Spread opening with the on-screen keys up | Kadunce puts them away unless Search is beside the row or about to join it |
-| On-screen keys typing into a window over the Active card | Room the card gave them stays until they go; keys gone without saying where get 250 ms to come back |
+| Provisional bottom-edge touch | Client until deliberate upward intent and native cancellation |
+| Foreign or unmatched release | Original route; never activates a card |
+| Open Table | Kadunce: the keys grabbed and every touch Table's; a typed name takes text focus |
+| Spread opening with the keys up | Kadunce puts them away unless Search is beside or joining the row |
+| Keys typing into a window over the Active card | Their room stays until they go; keys gone without saying where get 250 ms to return |
+| Keys up, their window gone, the next not asking | `keysSentAway`: the Keyboard hides them |
 
 Touch and pointer state are independent. Canceling one device cannot clear the
 other device's hold, grab, timer, or forwarded ownership. Each timer and delayed

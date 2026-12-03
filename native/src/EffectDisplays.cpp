@@ -9,6 +9,12 @@
 #include "SizesItself.h"
 #include <QFile>
 
+namespace
+{
+// Longer than KWin's own animations of a window going to the dock.
+constexpr int MinimizingAbove = 600;
+}
+
 namespace Kadunce
 {
 
@@ -966,6 +972,43 @@ void Effect::applySizingChoices()
     }
     KWin::effects->addRepaintFull();
     Q_EMIT workspaceContextChanged();
+}
+
+KWin::LogicalOutput *Effect::displayLastUsed() const
+{
+    return m_lastInputPoint ? KWin::effects->screenAt(m_lastInputPoint->toPoint()) : nullptr;
+}
+
+void Effect::openWhereLastUsed(KWin::EffectWindow *window)
+{
+    // A new app opens on the display last pointed at or touched, as Search
+    // floats there. KWin opens it under the pointer,
+    // which is on another display when a finger came last, so Search and the
+    // app it opened would split. A dock launch names its own place, and an
+    // app brought back at sign-in goes where it was. One opened from Spread,
+    // or from Search taken into it, is Spread's to place as a card there.
+    if (!window || !window->window() || !isApplicationWindow(window) || !window->isNormalWindow()
+        || dependentLead(window) || m_placementLaunch || m_bringBack || anySpreadShown()
+        || m_launcherGuestLaunchPending || !m_launcherGuestOwner.isEmpty()) return;
+    KWin::LogicalOutput *here = displayLastUsed();
+    if (!here || here == window->screen()) return;
+    qInfo() << "Kadunce" << Revision << logNameOf(window) << "opens on" << here->name()
+            << "where the person last pointed or touched, not on" << (window->screen() ? window->screen()->name() : QString());
+    window->window()->sendToOutput(here);
+}
+
+void Effect::liftMinimizing(KWin::EffectWindow *window)
+{
+    // A card put away goes to the dock over the card that comes forward in
+    // its place, not under it: KWin raises the window it activates next, and
+    // the one minimized would be drawn going away beneath it. It is held
+    // above for as long as that goes on.
+    if (!window || window->isDeleted() || !m_cardStage->isActive() || !isCardDisplay(window->screen())) return;
+    KWin::effects->setElevatedWindow(window, true);
+    qInfo() << "Kadunce" << Revision << logNameOf(window) << "goes to the dock over the card coming forward";
+    QTimer::singleShot(motion(MinimizingAbove), this, [window = QPointer<KWin::EffectWindow>(window)] {
+        if (window && !window->isDeleted() && window->isMinimized()) KWin::effects->setElevatedWindow(window, false);
+    });
 }
 
 void Effect::keepWhereLaunched(KWin::EffectWindow *window)

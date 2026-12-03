@@ -239,7 +239,7 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
         m_continueRepaint = true;
     }
     // Frames come while a window just opened has yet to draw its pane.
-    if (openingsWait()) m_continueRepaint = true;
+    if (openingsWait()) m_continueRepaint = true; if (stepKeysSentDown()) { data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS; m_continueRepaint = true; }
     for (auto it = m_bentoMotions.begin(); it != m_bentoMotions.end();) {
         if (const char *ended = bentoMotionEnd(*it)) {
             reportBentoMotionEnd(*it, ended);
@@ -1534,7 +1534,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         data.setXTranslation(0.0);
         data.setYTranslation(0.0);
         data.setOpacity(1.0);
-    }
+    } if (slideKeysSentDown(window, data)) mask |= PAINT_WINDOW_TRANSFORMED; // keys Kadunce put away slide down
     // A card flicked closed stays out of sight while its app closes.
     if (m_cardStage->thrownAway(window)) return paintResult(true);
     // A card a Stack steps to waits unseen until it stands in its place, and
