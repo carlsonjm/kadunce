@@ -111,7 +111,8 @@ bool Effect::keyboardTypesIntoForCardStage(
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
     const KWin::Window *target = method ? method->activeWindow() : nullptr;
     const KWin::Window *client = window ? window->window() : nullptr;
-    return target && client && (target == client || client->hasTransient(target, true));
+    // Keys found asked for another window lend this one no room.
+    return target && client && (target == client || client->hasTransient(target, true)) && keysStillFor(target);
 }
 
 void Effect::keyboardHeading(double height, int durationMs)
@@ -247,26 +248,38 @@ const char *Effect::keyboardRefusal(const KWin::InputMethod &method) const
     return "the last touch was off the line of its text";
 }
 
+bool Effect::keysStillFor(const KWin::Window *target) const
+{
+    // The window the keys were found asked for, or one of its own popups.
+    const KWin::Window *had = m_keysWindow.data();
+    return m_keysAsked || !target || !had || target == had
+        || had->hasTransient(target, true) || target->hasTransient(had, true);
+}
+
 void Effect::keysChangedHands()
 {
     // Keys up for one window do not pass to the next KWin gives the text to,
     // as when the card typed into is put away and its neighbour's field takes
-    // the focus: they stay only if the person asked for them there.
+    // the focus: they stay only if the person asked for them there. Keys that
+    // go and come back for the other window are read where they come back.
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
     KWin::Window *target = method ? method->activeWindow() : nullptr;
-    // The text passes through no window at all on its way, as the card put
-    // away lets its field go before the next enables one: the window it had
-    // is kept until another takes it.
-    if (!target) return;
-    const QPointer<KWin::Window> had = std::exchange(m_keysWindow, target);
-    if (!method->isVisible() || !m_keysForPerson || !had || target == had
-        || had->hasTransient(target, true) || target->hasTransient(had, true)) return;
-    const char *refusal = m_keysAsked ? nullptr : keyboardRefusal(*method);
-    qInfo() << "Kadunce keys up for" << had->resourceClass() << "pass to" << target->resourceClass()
-            << (refusal ? "and go down:" : "and stay:") << (refusal ? refusal : m_keysAsked ? "raised by hand" : "its field was tapped");
-    if (!refusal) return;
+    if (!method || !method->isVisible() || !m_keysForPerson || keysStillFor(target)) return;
+    passKeys(*method, target);
+}
+
+void Effect::passKeys(KWin::InputMethod &method, KWin::Window *target)
+{
+    const char *refusal = keyboardRefusal(method);
+    qInfo() << "Kadunce keys up for" << (m_keysWindow ? m_keysWindow->resourceClass() : QString())
+            << "pass to" << target->resourceClass() << (refusal ? "and go down:" : "and stay:")
+            << (refusal ? refusal : "its field was tapped");
+    if (!refusal) {
+        m_keysWindow = target;
+        return;
+    }
     m_keysForPerson = false;
-    keepUnaskedKeyboardDown();
+    method.hide();
 }
 
 void Effect::keepUnaskedKeyboardDown()
@@ -274,6 +287,10 @@ void Effect::keepUnaskedKeyboardDown()
     // Decided once for each time the keys come up: a client that enables its
     // field again with every keystroke must not have each one read afresh.
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
+    if (method)
+        qInfo() << "Kadunce keys" << (method->isVisible() ? "shown" : "hidden") << "with the text in"
+                << (method->activeWindow() ? method->activeWindow()->resourceClass() : QString())
+                << "; up for" << (m_keysForPerson && m_keysWindow ? m_keysWindow->resourceClass() : QString());
     if (!method || !method->isVisible()) {
         // Hidden with its picture still there, as an application asking for
         // the keys to go does: drawn on while the keyboard takes them out.
@@ -317,7 +334,11 @@ void Effect::keepUnaskedKeyboardDown()
         m_leavingKeys.reset();
         m_leavingPanel.clear();
     }
-    if (m_keysForPerson) return;
+    if (m_keysForPerson) {
+        // The same keys back for another window are that window's to ask for.
+        if (KWin::Window *target = method->activeWindow(); !keysStillFor(target)) passKeys(*method, target);
+        return;
+    }
     const char *refusal = keyboardRefusal(*method);
     if (!refusal) {
         m_keysForPerson = true; m_keysWindow = method->activeWindow();

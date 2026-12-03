@@ -1384,7 +1384,7 @@ private:
     // Set once keys on screen are found asked for, and held until they go.
     // Until then they are not drawn, so keys raised for nobody are never seen
     // for the frame the compositor can paint before the decision reaches it.
-    bool m_keysForPerson = false; QPointer<KWin::Window> m_keysWindow; void keysChangedHands(); // the window the keys typed into; keys do not pass to the next
+    bool m_keysForPerson = false; QPointer<KWin::Window> m_keysWindow; void keysChangedHands(); [[nodiscard]] bool keysStillFor(const KWin::Window *target) const; void passKeys(KWin::InputMethod &method, KWin::Window *target); // keys do not pass to the next window
     // Whether the keys on screen came through raiseKeyboard, the person's own
     // request; and whether a real keyboard typing sent them away, until gone.
     bool m_keysAsked = false;
