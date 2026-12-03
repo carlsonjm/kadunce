@@ -278,9 +278,37 @@ void Effect::passKeys(KWin::InputMethod &method, KWin::Window *target)
         m_keysWindow = target;
         return;
     }
-    // Put away as the person's own keys are, drawn on their way out
-    // (keepUnaskedKeyboardDown), not cut from the screen at once.
+    // Put away sliding down (EffectPaint.cpp), not cut from the screen.
     method.hide();
+    if (m_leavingKeys && !m_keysSentDown.isValid()) m_keysSentDown.start();
+}
+
+namespace
+{
+// Keys Kadunce puts away slide down within the Keyboard's own hand-over
+// wait, so the dock comes up after them.
+constexpr int KeysSentDownMs = 150;
+}
+
+bool Effect::stepKeysSentDown()
+{
+    // Frames come while they slide; once out of view they are let go.
+    if (!m_keysSentDown.isValid()) return false;
+    if (m_leavingKeys && m_keysSentDown.elapsed() < motion(KeysSentDownMs)) return true;
+    m_keysSentDown.invalidate();
+    releaseLeavingKeys();
+    return false;
+}
+
+bool Effect::slideKeysSentDown(KWin::EffectWindow *window, KWin::WindowPaintData &data) const
+{
+    // Keys put away for a window that did not ask leave as the Keyboard's own
+    // do, sliding down past the screen's edge. The Keyboard is not told: the
+    // field it types into is still there.
+    if (!m_keysSentDown.isValid() || !m_leavingKeys || window != m_leavingPanel) return false;
+    const double t = std::clamp(double(m_keysSentDown.elapsed()) / std::max(1, motion(KeysSentDownMs)), 0.0, 1.0);
+    data.setYTranslation(window->frameGeometry().height() * t * t * t);
+    return true;
 }
 
 void Effect::keepUnaskedKeyboardDown()
@@ -336,11 +364,13 @@ void Effect::keepUnaskedKeyboardDown()
             qInfo() << "Kadunce keys leaving" << (m_keysWindow ? m_keysWindow->resourceClass() : QString())
                     << "go on leaving; not asked for by" << (now ? now->resourceClass() : QString());
             method->hide();
+            if (!m_keysSentDown.isValid()) m_keysSentDown.start();
             return;
         }
     }
     // Back before they were out: the same keys, still the person's.
     if (m_leavingKeys) {
+        m_keysSentDown.invalidate();
         disconnect(m_leavingKeysUnmap);
         m_leavingKeysLimit.stop();
         m_leavingKeys.reset();

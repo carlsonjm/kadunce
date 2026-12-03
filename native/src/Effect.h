@@ -1414,7 +1414,7 @@ private:
     // so; held no longer than its longest wait (900 ms after the Tette Dot)
     // plus the slide itself.
     std::unique_ptr<KWin::EffectWindowVisibleRef> m_leavingKeys;
-    QPointer<KWin::EffectWindow> m_leavingPanel;
+    QPointer<KWin::EffectWindow> m_leavingPanel; QElapsedTimer m_keysSentDown; bool stepKeysSentDown(); bool slideKeysSentDown(KWin::EffectWindow *window, KWin::WindowPaintData &data) const; // keys Kadunce put away slide down
     QMetaObject::Connection m_leavingKeysUnmap;
     QTimer m_leavingKeysLimit;
     void releaseLeavingKeys();
