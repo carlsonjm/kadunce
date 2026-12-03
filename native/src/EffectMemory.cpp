@@ -293,6 +293,9 @@ bool Effect::holdForSignIn(KWin::EffectWindow *window, const std::function<void(
         return true;
     // A bring-back or a saved layout places its own windows.
     if (m_bringBack || m_layoutRun || !window->window() || !rememberedAtSignOut(window)) return false;
+    // Only behind the glass: once it has gone, an app is never kept out of
+    // sight on an open desktop, and comes up as any app opening does.
+    if (!m_signInGlass.on || m_signInGlass.clearing) return false;
     if (!m_signInBurst.arrive(steadyMs() - m_sessionStartedMs)) return false;
     window->window()->setHidden(true);
     traceSignInDraws(window);
