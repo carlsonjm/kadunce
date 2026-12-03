@@ -117,10 +117,7 @@ void Effect::beginSignInGlass(bool windowsOpen)
     // the first of them a while longer, as a cold app can take seconds to
     // draw its first window (SignInBurst.h).
     QFile saved(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/ksmserverrc"));
-    // KDE's file can say none while apps that start with the session still
-    // come back as they stood, so what Kadunce remembered counts as well.
-    const int reopens = std::max<int>(saved.open(QIODevice::ReadOnly | QIODevice::Text) ? sessionReopens(QString::fromUtf8(saved.readAll())) : 0,
-        m_memory.hasOffer() ? int(m_memory.offered->windows.size()) : 0);
+    const int reopens = saved.open(QIODevice::ReadOnly | QIODevice::Text) ? sessionReopens(QString::fromUtf8(saved.readAll())) : 0;
     m_signInGlassQuiet.setSingleShot(true);
     connect(&m_signInGlassQuiet, &QTimer::timeout, this, [this, reopens] {
         const qint64 now = steadyMs() - m_sessionStartedMs;
@@ -153,13 +150,6 @@ void Effect::clearSignInGlass(const char *why)
     m_signInGlassQuiet.stop();
     dropSignInGlassSpy();
     qInfo() << "Kadunce" << Revision << "clears the sign-in glass:" << why;
-    // Apps back and held out of sight come up with it, whatever cleared it,
-    // never after it onto an open desktop.
-    if (!m_signInHeld.isEmpty()) {
-        m_signInSettle.stop();
-        m_signInBurst.end();
-        settleSignIn();
-    }
     KWin::effects->addRepaintFull();
 }
 
