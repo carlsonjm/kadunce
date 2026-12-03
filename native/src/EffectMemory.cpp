@@ -328,8 +328,10 @@ void Effect::settleSignIn()
     // An app remembered at sign-out that has not come yet is still on its
     // way, a cold one more slowly: the burst waits for it to its longest, so
     // the glass clears on every app in its place, not before one joins late.
+    // Only where KDE restarts the saved apps: with none saved there, an app
+    // not back by the burst's own quiet was never started, and is not waited for.
     const qint64 now = steadyMs() - m_sessionStartedMs;
-    if (signInStillExpected() && m_signInBurst.wait(now)) {
+    if (m_signInGlass.kdeReopens && signInStillExpected() && m_signInBurst.wait(now)) {
         m_signInSettle.start(int(std::max<qint64>(50, m_signInBurst.settlesAt() - now)));
         return;
     }
@@ -352,6 +354,7 @@ void Effect::settleSignIn()
     qInfo() << "Kadunce" << Revision << "the session reopened" << held.size() << "apps; showing" << logNameOf(shown);
     for (const auto &entry : held) {
         if (entry.window->window()) entry.window->window()->setHidden(false);
+        m_signInReleased.append(entry.window);
         entry.admit();
     }
     if (shown && !shown->isDeleted()) KWin::effects->activateWindow(shown);
