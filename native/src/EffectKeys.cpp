@@ -278,7 +278,8 @@ void Effect::passKeys(KWin::InputMethod &method, KWin::Window *target)
         m_keysWindow = target;
         return;
     }
-    m_keysForPerson = false;
+    // Put away as the person's own keys are, drawn on their way out
+    // (keepUnaskedKeyboardDown), not cut from the screen at once.
     method.hide();
 }
 
@@ -326,6 +327,17 @@ void Effect::keepUnaskedKeyboardDown()
         }
         m_keysTypedAway = false;
         m_keysAsked = true;
+    }
+    // Back before they were out for another window that did not ask: they
+    // go on leaving, so the keys slide away before the dock comes back.
+    if (m_leavingKeys && m_keysForPerson) {
+        KWin::Window *now = method->activeWindow();
+        if (!keysStillFor(now) && keyboardRefusal(*method)) {
+            qInfo() << "Kadunce keys leaving" << (m_keysWindow ? m_keysWindow->resourceClass() : QString())
+                    << "go on leaving; not asked for by" << (now ? now->resourceClass() : QString());
+            method->hide();
+            return;
+        }
     }
     // Back before they were out: the same keys, still the person's.
     if (m_leavingKeys) {
