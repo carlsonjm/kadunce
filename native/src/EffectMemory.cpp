@@ -310,7 +310,7 @@ void Effect::traceSignInDraws(KWin::EffectWindow *window)
     // What a window the session reopens draws, held out of sight and once
     // shown, so a window shown empty says when its picture came.
     auto *watch = new QObject(this);
-    QTimer::singleShot(6000, watch, &QObject::deleteLater);
+    QTimer::singleShot(15000, watch, &QObject::deleteLater);
     auto lines = std::make_shared<int>(0);
     connect(window, &KWin::EffectWindow::windowDamaged, watch, [this, lines](KWin::EffectWindow *drawn) {
         if (++*lines > 40 || !drawn || !drawn->window()) return;

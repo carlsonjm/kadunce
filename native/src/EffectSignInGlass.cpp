@@ -97,7 +97,20 @@ void Effect::beginSignInGlass(bool windowsOpen)
     // with no splash, the glass itself comes up from black, alike.
     if (!splashRuns()) m_signInGlass.fromBlack.start();
     m_signInGlassCap.setSingleShot(true);
-    connect(&m_signInGlassCap, &QTimer::timeout, this, [this] { clearSignInGlass("its time ran out"); });
+    connect(&m_signInGlassCap, &QTimer::timeout, this, [this] {
+        // Apps already back and held out of sight come up as the glass
+        // clears, not a second after it onto an empty screen: one still
+        // awaited joins later as any app opening does.
+        if (!m_signInHeld.isEmpty()) {
+            qInfo() << "Kadunce" << Revision << "the sign-in glass ran out of time with" << m_signInHeld.size()
+                    << "apps held; they come up now";
+            m_signInSettle.stop();
+            m_signInBurst.end();
+            settleSignIn();
+            if (m_signInGlass.clearing) return;
+        }
+        clearSignInGlass("its time ran out");
+    });
     m_signInGlassCap.start(SignInGlassLongestMs);
     // Once the splash has gone, a sign-in with nothing coming back clears
     // after the burst's own quiet. One whose session saved apps waits for
