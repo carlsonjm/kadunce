@@ -24,7 +24,12 @@ namespace Kadunce
 static QString displayOfGroup(const std::optional<SavedLayouts::LayoutRun> &run, int group, const QString &asked)
 {
     const QString kept = run && group >= 0 ? run->groups().value(group).display : QString();
-    return !kept.isEmpty() && screenNamed(kept) ? kept : asked;
+    if (kept.isEmpty()) return asked;
+    QStringList connected, used;
+    for (const KWin::LogicalOutput *output : KWin::effects->screens()) connected.append(output->name());
+    for (const auto &each : run->groups()) used.append(each.display);
+    const QString standing = SavedLayouts::displayStandingFor(kept, connected, used);
+    return !standing.isEmpty() && screenNamed(standing) ? standing : asked;
 }
 
 QString Effect::layoutAppIdentity(KWin::EffectWindow *window, bool anyDesktop) const

@@ -110,6 +110,31 @@ inline QList<Group> deskGroups(const QList<QStringList> &entries)
     return deskGroups(placed);
 }
 
+// A display a layout was saved on goes by the connector it was plugged
+// into, which changes when the same monitor moves to another port. A name
+// not connected now stands for the one connected display of the same kind
+// (built into the device, or plugged in) that the layout does not already
+// use, when the layout misses only one of that kind. Empty when none or
+// several could be meant.
+inline bool builtInDisplay(const QString &name)
+{
+    return name.startsWith(QStringLiteral("eDP"), Qt::CaseInsensitive) || name.startsWith(QStringLiteral("LVDS"), Qt::CaseInsensitive)
+        || name.startsWith(QStringLiteral("DSI"), Qt::CaseInsensitive);
+}
+
+inline QString displayStandingFor(const QString &saved, const QStringList &connected, const QStringList &layoutDisplays)
+{
+    if (saved.isEmpty() || connected.contains(saved)) return saved;
+    const bool builtIn = builtInDisplay(saved);
+    QSet<QString> missing;
+    for (const auto &name : layoutDisplays)
+        if (!name.isEmpty() && builtInDisplay(name) == builtIn && !connected.contains(name)) missing.insert(name);
+    QStringList free;
+    for (const auto &name : connected)
+        if (builtInDisplay(name) == builtIn && !layoutDisplays.contains(name)) free.append(name);
+    return missing.size() == 1 && free.size() == 1 ? free.first() : QString();
+}
+
 inline QVariantMap toVariant(const Group &group)
 {
     QVariantMap map{{QStringLiteral("apps"), group.apps}, {QStringLiteral("stack"), group.stack}};

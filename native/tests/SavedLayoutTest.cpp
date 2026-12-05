@@ -203,6 +203,22 @@ int main()
         require(run.entries().size() == 3, "every entry without a display named");
     }
 
+    {
+        // A monitor moved to another port keeps its layouts.
+        const QStringList saved{s("eDP-1"), s("DP-1")};
+        require(displayStandingFor(s("DP-1"), {s("eDP-1"), s("DP-2")}, saved) == s("DP-2"),
+                "the one plugged-in display stands for the one the layout misses");
+        require(displayStandingFor(s("eDP-1"), {s("eDP-1"), s("DP-2")}, saved) == s("eDP-1"), "a connected one is itself");
+        require(displayStandingFor(s("DP-1"), {s("eDP-1")}, saved).isEmpty(), "no plugged-in display, none stands in");
+        require(displayStandingFor(s("DP-1"), {s("eDP-1"), s("DP-2"), s("DP-3")}, saved).isEmpty(),
+                "two that could be meant, none is guessed");
+        require(displayStandingFor(s("DP-1"), {s("eDP-1"), s("DP-2")}, {s("DP-1"), s("DP-3")}).isEmpty(),
+                "a layout missing two monitors guesses neither");
+        require(displayStandingFor(s("DP-1"), {s("eDP-1"), s("DP-2")}, {s("DP-1"), s("DP-2")}).isEmpty(),
+                "a display the layout already uses stands for no other");
+        require(displayStandingFor(s("eDP-1"), {s("DP-2")}, saved).isEmpty(), "a monitor never stands for the built-in screen");
+    }
+
     std::cout << "saved layout checks passed\n";
     return 0;
 }
