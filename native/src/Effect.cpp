@@ -70,7 +70,7 @@ void main() {
 }
 )GLSL";
 // The keyboard's window outlined: a band just inside the window's own edge, so its contents stay where they are and nothing is left behind as
-// it moves. This one follows the paper corner Kadunce trims a window to, and is smoothed outward of that curve exactly as the trim is.
+// it moves. A trimmed window carries it in the trim itself (FanApertureFragmentShader); this one lies over a picture drawn in its place.
 constexpr auto KeyboardOutlineFragment = R"GLSL(#version 140
 in vec2 point;
 out vec4 fragColor;
@@ -183,14 +183,14 @@ uniform vec2 apertureSize;
 uniform float apertureRadius;
 uniform float tiltedSampling;
 uniform float settledEdges;
+uniform vec4 outline;
+uniform float outlineWidth;
 
 float roundedRectangleDistance(vec2 point, vec2 size, float radius)
 {
     vec2 halfSize = size * 0.5;
-    vec2 local = abs(point - halfSize)
-        - max(halfSize - vec2(radius), vec2(0.0));
-    return length(max(local, vec2(0.0)))
-        + min(max(local.x, local.y), 0.0) - radius;
+    vec2 local = abs(point - halfSize) - max(halfSize - vec2(radius), vec2(0.0));
+    return length(max(local, vec2(0.0))) + min(max(local.x, local.y), 0.0) - radius;
 }
 
 void main(void)
@@ -209,17 +209,14 @@ void main(void)
              + texture(sampler, texcoord0 + dx + dy)) * 0.25;
     }
 
-    float radius = min(
-        apertureRadius, 0.5 * min(apertureSize.x, apertureSize.y));
-    float distanceToEdge = roundedRectangleDistance(
-        point, apertureSize, radius);
+    float radius = min(apertureRadius, 0.5 * min(apertureSize.x, apertureSize.y));
+    float distanceToEdge = roundedRectangleDistance(point, apertureSize, radius);
 
     // The quad has no pixels outside its own boundary. Fade the final
     // physical pixel inside the aperture so a rotated opaque surface has
     // the same fractional coverage as a naturally translucent decoration.
     float feather = max(fwidth(distanceToEdge), 1.0);
-    float coverage = 1.0
-        - smoothstep(-feather, 0.0, distanceToEdge);
+    float coverage = 1.0 - smoothstep(-feather, 0.0, distanceToEdge);
     // A window standing upright at its own place keeps its last pixel
     // whole: its straight edges already lie on the quad's, and fading them
     // would show what is behind as a line where it meets the screen's edge
@@ -229,6 +226,9 @@ void main(void)
 
     tex = sourceEncodingToNitsInDestinationColorspace(tex);
     tex = adjustSaturation(tex);
+    // The keyboard's outline is a band of this same curve, so the two share one edge at every display scale.
+    float rim = outline.a * smoothstep(-outlineWidth - feather, -outlineWidth, distanceToEdge);
+    tex = mix(tex, sourceEncodingToNitsInDestinationColorspace(vec4(outline.rgb, 1.0)) * tex.a, rim);
     tex *= modulation;
     tex *= coverage;
     fragColor = nitsToDestinationEncoding(tex);
