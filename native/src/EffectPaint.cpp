@@ -637,8 +637,8 @@ float Effect::keyboardOutlineOpacity(KWin::EffectWindow *window, const KWin::Win
 void Effect::paintKeyboardOutline(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport,
     KWin::EffectWindow *window, const KWin::Region &deviceRegion, const KWin::WindowPaintData &data)
 {
-    // A window that keeps its own corners has its outline drawn with its
-    // picture (drawWindow); one Kadunce trims gets it here, on the trim.
+    // A window's outline is drawn with its picture (drawWindow), in the trim or along its own corners.
+    // This one lies over a trimmed window while a kept or offered picture stands in its place.
     if (!m_keyboardOutlineShader || !trimsCorners(window)) return;
     const float opacity = keyboardOutlineOpacity(window, data);
     if (opacity <= 0.0F) return;
@@ -1333,14 +1333,15 @@ PaintResult Effect::drawTrimmedWindow(const KWin::RenderTarget &renderTarget,
     m_fanApertureShader->setUniform(m_fanPaintSizeLocation, QVector2D(1.0F, 1.0F));
     m_fanApertureShader->setUniform(m_fanApertureOriginLocation, QVector2D(0.0F, 0.0F));
     m_fanApertureShader->setUniform(m_fanApertureSizeLocation,
-        QVector2D(static_cast<float>(std::round(frame.width() * scale)),
-                  static_cast<float>(std::round(frame.height() * scale))));
-    m_fanApertureShader->setUniform(m_fanApertureRadiusLocation,
-        static_cast<float>(cardCornerRadius() * scale));
-    m_fanApertureShader->setUniform("tiltedSampling",
-        qFuzzyIsNull(data.rotationAngle()) ? 0.0F : 1.0F);
-    m_fanApertureShader->setUniform("settledEdges",
-        qFuzzyIsNull(data.rotationAngle()) ? 1.0F : 0.0F);
+        QVector2D(static_cast<float>(std::round(frame.width() * scale)), static_cast<float>(std::round(frame.height() * scale))));
+    m_fanApertureShader->setUniform(m_fanApertureRadiusLocation, static_cast<float>(cardCornerRadius() * scale));
+    m_fanApertureShader->setUniform("tiltedSampling", qFuzzyIsNull(data.rotationAngle()) ? 0.0F : 1.0F);
+    m_fanApertureShader->setUniform("settledEdges", qFuzzyIsNull(data.rotationAngle()) ? 1.0F : 0.0F);
+    // The keyboard's outline is part of the trim, unless a kept picture is fading out over the window: then it lies over both.
+    const QColor ink = keyboardOutlineInk();
+    const float rim = m_heldPictures.contains(window) ? 0.0F : keyboardOutlineOpacity(window, data) * float(ink.alphaF());
+    m_fanApertureShader->setUniform("outline", QVector4D(ink.redF(), ink.greenF(), ink.blueF(), rim));
+    m_fanApertureShader->setUniform("outlineWidth", float(keyboardOutlineWidth() * scale));
     glActiveTexture(GL_TEXTURE0);
     const bool drawn = painted([&] { return KWin::OffscreenEffect::drawWindow(
         renderTarget, viewport, window, mask, deviceRegion, data); });
@@ -1450,9 +1451,8 @@ PaintResult Effect::drawWindow(const KWin::RenderTarget &renderTarget,
                   static_cast<float>(m_fanApertureSize.height())));
     m_fanApertureShader->setUniform(
         m_fanApertureRadiusLocation, m_fanApertureRadius);
-    m_fanApertureShader->setUniform("tiltedSampling",
-        qFuzzyIsNull(data.rotationAngle()) ? 0.0F : 1.0F);
-    m_fanApertureShader->setUniform("settledEdges", 0.0F);
+    m_fanApertureShader->setUniform("tiltedSampling", qFuzzyIsNull(data.rotationAngle()) ? 0.0F : 1.0F);
+    m_fanApertureShader->setUniform("settledEdges", 0.0F); m_fanApertureShader->setUniform("outline", QVector4D());
     glActiveTexture(GL_TEXTURE0);
 
     const bool drawn = painted([&] { return KWin::OffscreenEffect::drawWindow(
@@ -1760,7 +1760,7 @@ PaintResult Effect::paintWindow(const KWin::RenderTarget &renderTarget,
         held.note(HeldDraw::AsItStands);
         if (!painted([&] { return KWin::effects->paintWindow(
             renderTarget, viewport, window, mask, deviceRegion, data); })) return paintResult(false);
-        paintKeyboardOutline(renderTarget, viewport, window, deviceRegion, data);
+        if (m_drawnAs.value(window) != QLatin1String("trimmed") || m_heldPictures.contains(window)) paintKeyboardOutline(renderTarget, viewport, window, deviceRegion, data);
         return paintResult(true);
     }
 
