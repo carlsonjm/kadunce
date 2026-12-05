@@ -70,7 +70,7 @@ void main() {
 }
 )GLSL";
 // The keyboard's window outlined: a band just inside the window's own edge, so its contents stay where they are and nothing is left behind as
-// it moves. This one follows the paper corner Kadunce trims a window to.
+// it moves. This one follows the paper corner Kadunce trims a window to, and is smoothed outward of that curve exactly as the trim is.
 constexpr auto KeyboardOutlineFragment = R"GLSL(#version 140
 in vec2 point;
 out vec4 fragColor;
@@ -86,7 +86,7 @@ void main() {
     vec2 q = abs(point - destinationBox.xy - halfSize) - (halfSize - vec2(radius));
     float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
     float feather = max(fwidth(d), 0.5);
-    float inside = 1.0 - smoothstep(-feather, 0.0, d);
+    float inside = clamp(1.0 - d / feather, 0.0, 1.0);
     float band = smoothstep(-outlineWidth - feather, -outlineWidth, d) * inside;
     vec4 color = vec4(outlineInk, 1.0) * band * outlineOpacity;
     fragColor = nitsToDestinationEncoding(sourceEncodingToNitsInDestinationColorspace(color));
