@@ -175,6 +175,17 @@ CardStageController::CardStageController(CardStageHost *host)
                 // At the pace and ease a layout's panes move at, not a panel's.
                 m_workAreaFollow->duration = std::max(1, motion(220));
                 m_workAreaFollow->curve = QEasingCurve::OutCubic;
+                // Sliding in beside the card leaving, it stands in its place
+                // from the first frame, its picture drawn there until its
+                // app draws the new size: a card hidden behind the one shown
+                // is not drawn by its app, so the size it was asked for is
+                // only drawn once it is seen, and growing into it as it
+                // slides is seen as the card resizing on its way in.
+                if (m_activeSlide.arriving == window && activeSlideRunning()) {
+                    m_workAreaFollow->from = m_workAreaFollow->to;
+                    qInfo() << "Kadunce" << Revision << "arriving" << logNameOf(window)
+                            << "stands in its place as it slides, its app yet to draw" << target.size();
+                }
                 m_workAreaStep.start();
                 stepWorkAreaFollow();
             }
@@ -707,6 +718,23 @@ bool CardStageController::enterActive()
         record.asserts = 0;
     }
     const KWin::Rect target = activeTargetFor(tablet, effectWindow);
+    // Journal: a card arriving at another size than its place, and each size
+    // it is drawn at while it comes in, so a card seen resizing as it slides
+    // says where the size came from.
+    if (effectWindow->frameGeometry().toRect() != target) {
+        qInfo() << "Kadunce" << Revision << "arriving" << logNameOf(effectWindow) << "stands at"
+                << effectWindow->frameGeometry() << "and is asked to" << target << (ownSize ? "(sizes itself)" : "")
+                << "slide" << (m_activeSlide.side != 0 ? "running" : "none");
+        auto *watch = new QObject(&m_activeSettleTimer);
+        QTimer::singleShot(900, watch, &QObject::deleteLater);
+        QElapsedTimer since;
+        since.start();
+        QObject::connect(effectWindow, &KWin::EffectWindow::windowFrameGeometryChanged, watch,
+            [since](KWin::EffectWindow *changed) {
+                qInfo() << "Kadunce" << Revision << "arriving" << logNameOf(changed) << "frame now"
+                        << changed->frameGeometry() << "at" << since.elapsed() << "ms";
+            });
+    }
     if (!ownSize || ownFillOf(client) == OwnFill::None) client->moveResize(KWin::RectF(target));
     if (ownSize) lookAtOwnSize(effectWindow);
     // Publish Active before asking KWin to activate the client. The resulting
