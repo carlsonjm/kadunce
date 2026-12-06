@@ -707,6 +707,23 @@ bool CardStageController::enterActive()
         record.asserts = 0;
     }
     const KWin::Rect target = activeTargetFor(tablet, effectWindow);
+    // Journal: a card arriving at another size than its place, and each size
+    // it is drawn at while it comes in, so a card seen resizing as it slides
+    // says where the size came from.
+    if (effectWindow->frameGeometry().toRect() != target) {
+        qInfo() << "Kadunce" << Revision << "arriving" << logNameOf(effectWindow) << "stands at"
+                << effectWindow->frameGeometry() << "and is asked to" << target << (ownSize ? "(sizes itself)" : "")
+                << "slide" << (m_activeSlide.side != 0 ? "running" : "none");
+        auto *watch = new QObject(&m_activeSettleTimer);
+        QTimer::singleShot(900, watch, &QObject::deleteLater);
+        QElapsedTimer since;
+        since.start();
+        QObject::connect(effectWindow, &KWin::EffectWindow::windowFrameGeometryChanged, watch,
+            [since](KWin::EffectWindow *changed) {
+                qInfo() << "Kadunce" << Revision << "arriving" << logNameOf(changed) << "frame now"
+                        << changed->frameGeometry() << "at" << since.elapsed() << "ms";
+            });
+    }
     if (!ownSize || ownFillOf(client) == OwnFill::None) client->moveResize(KWin::RectF(target));
     if (ownSize) lookAtOwnSize(effectWindow);
     // Publish Active before asking KWin to activate the client. The resulting
