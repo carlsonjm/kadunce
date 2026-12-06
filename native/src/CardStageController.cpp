@@ -175,6 +175,17 @@ CardStageController::CardStageController(CardStageHost *host)
                 // At the pace and ease a layout's panes move at, not a panel's.
                 m_workAreaFollow->duration = std::max(1, motion(220));
                 m_workAreaFollow->curve = QEasingCurve::OutCubic;
+                // Sliding in beside the card leaving, it stands in its place
+                // from the first frame, its picture drawn there until its
+                // app draws the new size: a card hidden behind the one shown
+                // is not drawn by its app, so the size it was asked for is
+                // only drawn once it is seen, and growing into it as it
+                // slides is seen as the card resizing on its way in.
+                if (m_activeSlide.arriving == window && activeSlideRunning()) {
+                    m_workAreaFollow->from = m_workAreaFollow->to;
+                    qInfo() << "Kadunce" << Revision << "arriving" << logNameOf(window)
+                            << "stands in its place as it slides, its app yet to draw" << target.size();
+                }
                 m_workAreaStep.start();
                 stepWorkAreaFollow();
             }
