@@ -741,6 +741,12 @@ bool CardStageController::enterActive()
     // windowActivated signal is synchronous on some Plasma versions and must
     // not be mistaken for a second task-manager request.
     m_presentation = CardPresentation::Active;
+    // A card left in its own full screen comes back to its place as another
+    // is shown, so it never stands over the card in front of it.
+    if (m_presentedActive && m_presentedActive != effectWindow && !m_presentedActive->isDeleted()
+        && m_presentedActive->window() && m_presentedActive->window()->isFullScreen()
+        && !m_host->sizesItselfForCardStage(m_presentedActive) && liveCardIndex(m_presentedActive) >= 0)
+        m_presentedActive->window()->setFullScreen(false);
     m_presentedActive = effectWindow;
     // A layout left for one card turned the card keys off; Active has them.
     m_host->setPagingShortcutsForCardStage(true);
@@ -1663,6 +1669,16 @@ void CardStageController::handleActiveGeometryChanged(
     }
     if (m_host->sizesItselfForCardStage(window)) {
         keepOwnSizeInPlace(window);
+        return;
+    }
+    // §2: a card's own full screen, as a photo viewer's or a video's, keeps
+    // it the Active card, filling the display; leaving full screen, or
+    // another card shown, puts it back in its place. Let go, it left the
+    // cards, so Spread and a card opened beside it lost it.
+    if (client->isRequestedFullScreen() && tablet && window->screen() == tablet) {
+        if (!client->isFullScreen() || m_activeSettleRemaining < 2)
+            qInfo() << "Kadunce" << Revision << "keeps" << logNameOf(window) << "the Active card in its own full screen";
+        m_activeSettleRemaining = std::max(m_activeSettleRemaining, 2);
         return;
     }
     if (client->isRequestedFullScreen()

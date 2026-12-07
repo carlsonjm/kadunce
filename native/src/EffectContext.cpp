@@ -782,8 +782,13 @@ bool Effect::placeApplication(const QStringList &applicationIds, const QString &
     clearPlacementAim();
     // A request is placed only where it was last aimed, never where a release
     // happens to land.
-    if (requestToken.isEmpty() || aim.kind == PlacementAimKind::None || !aimed || *aimed != aim)
+    if (requestToken.isEmpty() || aim.kind == PlacementAimKind::None || !aimed || *aimed != aim) {
+        // Said, so a drop that opened an app alone shows which of these it met.
+        qInfo() << "Kadunce" << Revision << "places nothing for" << applicationIds << windowId << "at" << point
+                << (requestToken.isEmpty() ? "with no request" : aim.kind == PlacementAimKind::None ? "aimed at no place"
+                    : !aimed ? "never aimed there" : "aimed elsewhere last");
         return false;
+    }
     QString requested = windowId.trimmed();
     requested.remove(QLatin1Char('{')).remove(QLatin1Char('}'));
     if (requested.isEmpty()) {
@@ -805,7 +810,10 @@ bool Effect::placeApplication(const QStringList &applicationIds, const QString &
         if (isApplicationWindow(candidate) && candidate->window()
             && windowIdentity(candidate).compare(requested, Qt::CaseInsensitive) == 0) window = candidate;
     }
-    if (!window) return false;
+    if (!window) {
+        qInfo() << "Kadunce" << Revision << "places nothing for" << requested << ": no such window";
+        return false;
+    }
     const bool placed = placeWindow(window, aim, point);
     Q_EMIT placementSettled(requestToken, windowIdentity(window), placed);
     return placed;

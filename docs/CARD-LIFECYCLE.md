@@ -176,8 +176,9 @@ Active; on a display showing its layout it joins the layout (§7).
 
 ### Desktop
 
-A display that holds cards shows the ordinary desktop, with the window you gave
-back to it (§7) or maximized. Every card and pane stay owned, held aside.
+A display that holds cards shows the desktop, with the window given back to it
+(§7) or maximized; a full-screen card stays Active. Cards and panes stay held
+aside.
 Spread brings them back, and going back returns here; choosing a card or
 opening an application presents one again, and asking for a given-back window
 shows the desktop again.
@@ -185,10 +186,10 @@ shows the desktop again.
 ### Apps that size themselves
 
 Games and apps that Steam, Lutris, Heroic, Prism Launcher, Bolt or Waydroid
-start, and RuneLite, keep the size they choose where they open; the launchers'
+start, and RuneLite, keep the size they choose, fixed or not; the launchers'
 own windows are ordinary cards. Maximized, in a Stack or as a pane, such a card
-fills the work area as any card does; restored, it returns to its own size.
-Spread marks them. `kaduncerc` `[SizesItself]` chooses per app or per launcher,
+fills the work area; restored, it returns to its own size. Spread marks them.
+`kaduncerc` `[SizesItself]` chooses per app or per launcher,
 and Search can set it for a window (`TETTEGOUCHE-CONTEXT.md`).
 
 ## 5. Laying cards out

@@ -1210,7 +1210,7 @@ private:
     [[nodiscard]] bool isNotesSurface(const KWin::EffectWindow *window) const;
     // Tettegouche's Search surface, which holds the keys while it is open.
     [[nodiscard]] static bool isSearchSurface(const KWin::EffectWindow *window);
-    [[nodiscard]] bool notesSurfaceStepsAside(const KWin::EffectWindow *window) const;
+    [[nodiscard]] bool notesSurfaceStepsAside(const KWin::EffectWindow *window) const; [[nodiscard]] bool floatsAsideForSpread(const KWin::EffectWindow *window) const; // a window at its own size steps aside while its display shows Spread (EffectDisplays.cpp)
     [[nodiscard]] KWin::EffectWindow *notesSurfaceHost(const KWin::EffectWindow *window) const;
     // Spread's cards as notes see them, nearest the eye first, where they were last drawn.
     [[nodiscard]] QList<NotesCard> notesCards() const;

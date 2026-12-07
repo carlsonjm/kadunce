@@ -85,6 +85,22 @@ bool Effect::anySpreadShown() const
     return false;
 }
 
+bool Effect::floatsAsideForSpread(const KWin::EffectWindow *window) const
+{
+    // A window at a size its app fixes, as a windowed game, floats over the
+    // cards and is no card of Spread's. Left drawn, it would stand over
+    // Spread's row and hide the cards a person is choosing from, so it steps
+    // aside while its display shows Spread and stands where it was after.
+    // Shuffle's own surfaces float by choice and keep to their own rules.
+    if (!m_currentSession || !floatsAtItsOwnSize(window) || window->isMinimized()
+        || applicationIdentity(window).startsWith(QStringLiteral("co.goodinput.Shuffle."), Qt::CaseInsensitive)) return false;
+    const QString key = stageKeyFor(window->screen());
+    for (const auto &display : m_currentSession->displays)
+        if (display.first == key && display.second->cards->isActive()
+            && display.second->cards->presentation() == CardPresentation::Spread) return true;
+    return false;
+}
+
 bool Effect::anyCardStageActive() const
 {
     if (m_cardStage && m_cardStage->isActive()) return true;
