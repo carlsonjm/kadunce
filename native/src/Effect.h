@@ -809,7 +809,7 @@ private:
     bool m_memoryEndWritten = false;
     static constexpr int MemorySaveMs = 60000;
     static constexpr int BringBackWaitMs = 60000;
-    void startWorkspaceMemory();
+    void startWorkspaceMemory(); void watchCardDraws(KWin::EffectWindow *window); void reportShownDraw(KWin::EffectWindow *window); struct DrawStamps { qint64 drawn = -1, resized = -1; QSizeF size; }; QHash<const KWin::EffectWindow *, DrawStamps> m_drawStamps;
     void rememberWorkspaceAtSessionEnd();
     void resumeWorkspaceMemory();
     Memory::RememberedSession captureWorkspace();
