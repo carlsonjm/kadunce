@@ -85,6 +85,22 @@ bool Effect::anySpreadShown() const
     return false;
 }
 
+bool Effect::floatsAsideForSpread(const KWin::EffectWindow *window) const
+{
+    // A window at a size its app fixes, as a windowed game, floats over the
+    // cards and is no card of Spread's. Left drawn, it would stand over
+    // Spread's row and hide the cards a person is choosing from, so it steps
+    // aside while its display shows Spread and stands where it was after.
+    // Shuffle's own surfaces float by choice and keep to their own rules.
+    if (!m_currentSession || !floatsAtItsOwnSize(window) || window->isMinimized()
+        || applicationIdentity(window).startsWith(QStringLiteral("co.goodinput.Shuffle."), Qt::CaseInsensitive)) return false;
+    const QString key = stageKeyFor(window->screen());
+    for (const auto &display : m_currentSession->displays)
+        if (display.first == key && display.second->cards->isActive()
+            && display.second->cards->presentation() == CardPresentation::Spread) return true;
+    return false;
+}
+
 bool Effect::anyCardStageActive() const
 {
     if (m_cardStage && m_cardStage->isActive()) return true;
@@ -876,8 +892,12 @@ bool Effect::sizesItselfForCardStage(const KWin::EffectWindow *window) const
     // asked again under its new name.
     if (origin.app.isEmpty() && origin.windowClass.isEmpty()) return false;
     const QString named = origin.app + QLatin1Char('|') + origin.windowClass;
+    // One a launcher started that cannot be resized, as a game in a window,
+    // sizes itself whatever is chosen: Cards can only fit it in its place.
+    const bool fixed = client->minSize().width() > 0.0 && client->minSize().height() > 0.0
+        && client->minSize() == client->maxSize();
     const auto known = m_sizesItself.constFind(window);
-    if (known != m_sizesItself.cend() && known->named == named) return known->sizes;
+    if (known != m_sizesItself.cend() && known->named == named) return known->sizes || (fixed && known->launched);
     if (known != m_sizesItself.cend())
         qInfo() << "Kadunce" << Revision << logNameOf(window) << "renamed itself from" << known->named;
     const qint64 pid = client->pid();
@@ -906,11 +926,11 @@ bool Effect::sizesItselfForCardStage(const KWin::EffectWindow *window) const
     // names it: an app that builds its window again keeps what its first one
     // was.
     if (!choice && !launcherChoice && pid > 1 && m_sizesItselfProcesses.contains(pid)) {
-        m_sizesItself.insert(window, {named, true, lineage});
+        m_sizesItself.insert(window, {named, true, lineage, true});
         return true;
     }
-    const bool sizes = sizesItself(origin, choice, launcherChoice);
-    m_sizesItself.insert(window, {named, sizes, lineage});
+    const bool sizes = sizesItself(origin, choice, launcherChoice) || (fixed && startedByLauncher(origin));
+    m_sizesItself.insert(window, {named, sizes, lineage, startedByLauncher(origin)});
     if (sizes && pid > 1) m_sizesItselfProcesses.insert(pid);
     if (sizes)
         qInfo() << "Kadunce" << Revision << logNameOf(window) << "sizes itself: Cards places it at its own size"

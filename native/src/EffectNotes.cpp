@@ -45,7 +45,7 @@ bool Effect::isSearchSurface(const KWin::EffectWindow *window)
 // stays over the Active card until the surface stands there (syncNotesHandover).
 bool Effect::notesSurfaceStepsAside(const KWin::EffectWindow *window) const
 {
-    return (m_notesSpreadShown || m_notesHandover) && isNotesSurface(window);
+    return ((m_notesSpreadShown || m_notesHandover) && isNotesSurface(window)) || floatsAsideForSpread(window);
 }
 
 void Effect::syncNotesHandover(bool spreadClosed)
