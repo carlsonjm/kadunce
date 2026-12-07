@@ -1626,12 +1626,13 @@ bool DesktopStageController::resumeProjectedSession(
     for (const auto &member : projection.sleeping) {
         if (!member.minimized || !append(member, false)) return false;
     }
-    if (workspaceArea(projection.output) != projection.workspaceArea) {
-        qInfo() << "Kadunce" << Revision << "kept the layout on" << projection.outputName
-                << "in Spread: the room for windows changed from" << projection.workspaceArea
+    // A panel showing or hiding meanwhile changes the room, not the layout:
+    // its places are laid in the room there is now and its panes put on them.
+    // Refused, the layout could never be picked again and Spread stayed.
+    if (workspaceArea(projection.output) != projection.workspaceArea)
+        qInfo() << "Kadunce" << Revision << "resumes the layout on" << projection.outputName
+                << "in the room for windows there is now:" << projection.workspaceArea
                 << "to" << workspaceArea(projection.output);
-        return false;
-    }
     const KWin::Rect area = stageArea(projection.output);
     const auto pixels = makePixelBentoLayout(candidate.rects,
         area.x(), area.y(), area.width(), area.height());

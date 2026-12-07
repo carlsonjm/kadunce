@@ -208,8 +208,11 @@ void CardStageController::followWorkArea(bool now)
                 || card->window()->isInteractiveMove() || card->window()->isInteractiveResize())
                 continue;
             const KWin::RectF placed = card->window()->moveResizeGeometry();
-            if (placed.top() < place.top() - 1 || placed.left() < place.left() - 1
-                || placed.bottom() > place.bottom() + 1 || placed.right() > place.right() + 1)
+            // Room a panel takes while Spread is open shrinks no card, as it
+            // never shrinks the Active one below: shrinking those behind
+            // alone drew it taller than its neighbours.
+            if (m_presentation == CardPresentation::Active && (placed.top() < place.top() - 1 || placed.left() < place.left() - 1
+                || placed.bottom() > place.bottom() + 1 || placed.right() > place.right() + 1))
                 reaching.append(card);
         }
         if (!reaching.isEmpty()) {
