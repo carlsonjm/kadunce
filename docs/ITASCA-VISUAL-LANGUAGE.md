@@ -354,7 +354,16 @@ Use the system UI family. Create hierarchy with size, weight, opacity, and spaci
 
 ## Icons
 
-**Lucide** is the icon family for the suite's own action chrome. Each repository
+### The Shuffle window set
+
+Window and card actions use the **Shuffle window set**: marks and
+meanings in Shuffle's `appearance/window-set/`, copied under the same
+`shuffle-*` names. Directions are single chevrons; an action on a thing is
+one lit piece over a faint one.
+
+### Lucide
+
+**Lucide** is the icon family for the rest of the suite's own action chrome. Each repository
 vendors a pinned subset of the SVGs it uses. The pinned version is Lucide Static
 1.46.0 under the ISC license, including its inherited Feather MIT notice.
 

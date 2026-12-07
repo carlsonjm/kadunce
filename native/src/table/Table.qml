@@ -229,9 +229,10 @@ Item {
         Accessible.name: text
     }
 
-    // A Lucide glyph (ITASCA-VISUAL-LANGUAGE.md § Icons), its path copied
-    // unchanged from the vendored SVG in lucide/ and stroked as Lucide
-    // strokes it, drawn as a shape so nothing can leave it out.
+    // A mark of the suite's window set (ITASCA-VISUAL-LANGUAGE.md § Icons),
+    // its path copied unchanged from shuffle-add.svg in window-set/ and
+    // stroked as the set strokes it, drawn as a shape so nothing can leave
+    // it out.
     component Glyph: Shape {
         id: glyph
         property string path
@@ -243,7 +244,7 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: glyph.stroke
-            strokeWidth: Math.max(1.25, 2 * glyph.size / 24)
+            strokeWidth: Math.max(1.25, 2.25 * glyph.size / 24)
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
@@ -251,7 +252,7 @@ Item {
             PathSvg { path: glyph.path }
         }
     }
-    readonly property string lucidePlus: "M5 12h14M12 5v14"
+    readonly property string shuffleAdd: "M12 4.5v15M4.5 12h15"
 
     // A stack is its face with the edges of the cards behind it to its left,
     // as Spread's closed stack shows them. Drawn behind the
@@ -300,7 +301,7 @@ Item {
                 Glyph {
                     anchors.centerIn: parent
                     size: 16
-                    path: root.lucidePlus
+                    path: root.shuffleAdd
                     stroke: root.text
                 }
             }
@@ -513,7 +514,7 @@ Item {
                 Glyph {
                     anchors.verticalCenter: parent.verticalCenter
                     size: 18
-                    path: root.lucidePlus
+                    path: root.shuffleAdd
                     stroke: plus.target ? root.accentText : plus.entry.hover === true ? root.text : root.text2
                 }
                 Text {

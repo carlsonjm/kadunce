@@ -36,13 +36,6 @@ You may not:
 
 A fork is welcome. It needs its own name.
 
-## Not covered by this file
-
-The plus glyph in `native/src/table/lucide/` is a third-party Lucide icon,
-licensed under ISC, and one of Lucide's icons inherited from Feather, under MIT.
-Both licences are in `native/src/table/lucide/LICENSE`. It is not a project mark
-and nothing here claims any right in it.
-
 ## Permission
 
 To use a name or mark in a way this file does not allow, ask first by opening an
