@@ -36,6 +36,9 @@ void CardStageController::toggle(bool)
             m_presentation = CardPresentation::Spread;
             formRowFromActive();
         }
+        // §3: every card, in a Stack or not, stands in the place as it is now.
+        if (m_presentation == CardPresentation::Spread)
+            growCardsIntoSpreadPlace(m_host->tabletOutputForCardStage(), true);
         syncSelectedElevation();
         KWin::effects->addRepaintFull();
         qInfo() << "Kadunce" << Revision << "changed to"
@@ -565,14 +568,15 @@ void CardStageController::standPanesInCardPlace()
         };
         if (!m_host->holdPictureBeforeResizeForCardStage(window, resize)) client->moveResize(target);
     }
-    growCardsIntoSpreadPlace(tablet);
+    growCardsIntoSpreadPlace(tablet, true);
 }
 
-void CardStageController::growCardsIntoSpreadPlace(KWin::LogicalOutput *output)
+void CardStageController::growCardsIntoSpreadPlace(KWin::LogicalOutput *output, bool opening)
 {
     // §3: in Spread every card stands in the Active place as it is now, as
     // the panes just did, so none is drawn shorter than its neighbours for
-    // having been made smaller by a panel before Spread opened. Only ever
+    // having been made smaller by a panel before Spread opened. As Spread
+    // opens, one taller than its place is fitted too; once it is open, only
     // grown: room a panel takes while Spread is open shrinks none.
     if (!m_active || !output || m_presentation != CardPresentation::Spread || m_cardGrabActive) return;
     int grown = 0;
@@ -584,8 +588,9 @@ void CardStageController::growCardsIntoSpreadPlace(KWin::LogicalOutput *output)
         // Its own place: a Stack's width, or the width its kind wants.
         const KWin::RectF place(activeTargetFor(output, card));
         const KWin::RectF placed = card->window()->moveResizeGeometry();
-        if ((placed.width() >= place.width() - 1 && placed.height() >= place.height() - 1)
-            || placed.width() > place.width() + 1 || placed.height() > place.height() + 1) continue;
+        const bool smaller = placed.width() < place.width() - 1 || placed.height() < place.height() - 1;
+        const bool larger = placed.width() > place.width() + 1 || placed.height() > place.height() + 1;
+        if (opening ? !smaller && !larger : !smaller || larger) continue;
         settleCardsInActivePlace({card}, output, place);
         ++grown;
     }
