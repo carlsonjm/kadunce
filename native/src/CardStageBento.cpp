@@ -565,6 +565,31 @@ void CardStageController::standPanesInCardPlace()
         };
         if (!m_host->holdPictureBeforeResizeForCardStage(window, resize)) client->moveResize(target);
     }
+    growCardsIntoSpreadPlace(tablet);
+}
+
+void CardStageController::growCardsIntoSpreadPlace(KWin::LogicalOutput *output)
+{
+    // §3: in Spread every card stands in the Active place as it is now, as
+    // the panes just did, so none is drawn shorter than its neighbours for
+    // having been made smaller by a panel before Spread opened. Only ever
+    // grown: room a panel takes while Spread is open shrinks none.
+    if (!m_active || !output || m_presentation != CardPresentation::Spread || m_cardGrabActive) return;
+    int grown = 0;
+    for (const auto &card : std::as_const(m_workspace.windows())) {
+        if (!card || card->isDeleted() || !card->window() || card == m_activeRestore.window
+            || card->screen() != output || card->isMinimized() || m_bentoProjectionWindows.contains(card)
+            || m_host->sizesItselfForCardStage(card)
+            || card->window()->isInteractiveMove() || card->window()->isInteractiveResize()) continue;
+        // Its own place: a Stack's width, or the width its kind wants.
+        const KWin::RectF place(activeTargetFor(output, card));
+        const KWin::RectF placed = card->window()->moveResizeGeometry();
+        if ((placed.width() >= place.width() - 1 && placed.height() >= place.height() - 1)
+            || placed.width() > place.width() + 1 || placed.height() > place.height() + 1) continue;
+        settleCardsInActivePlace({card}, output, place);
+        ++grown;
+    }
+    if (grown > 0) qInfo() << "Kadunce cards in Spread grow into the Active place:" << grown;
 }
 
 bool CardStageController::presentSelectedNow()

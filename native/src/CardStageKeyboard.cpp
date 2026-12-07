@@ -220,6 +220,9 @@ void CardStageController::followWorkArea(bool now)
             settleCardsInActivePlace(reaching);
             for (const auto &card : std::as_const(reaching))
                 if (!m_workAreaShrunk.contains(card)) m_workAreaShrunk.append(card);
+        } else if (m_presentation == CardPresentation::Spread) {
+            m_workAreaShrunk.clear();
+            growCardsIntoSpreadPlace(tablet);
         } else if (!m_workAreaShrunk.isEmpty()) {
             // The room is back: those it made smaller stand in the whole
             // place again, so one picked next arrives at its size and does

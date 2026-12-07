@@ -669,6 +669,7 @@ public:
     bool startBehindLayout();
     // On Connected, Spread's panes stand at whole card size until resumed.
     void standPanesInCardPlace();
+    void growCardsIntoSpreadPlace(KWin::LogicalOutput *output);
     void stopBehindLayoutIfEmpty();
     // Active, showing Spread, and holding no card nor guest: nothing to choose.
     [[nodiscard]] bool emptySpread() const;
