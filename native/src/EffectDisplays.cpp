@@ -892,8 +892,12 @@ bool Effect::sizesItselfForCardStage(const KWin::EffectWindow *window) const
     // asked again under its new name.
     if (origin.app.isEmpty() && origin.windowClass.isEmpty()) return false;
     const QString named = origin.app + QLatin1Char('|') + origin.windowClass;
+    // One a launcher started that cannot be resized, as a game in a window,
+    // sizes itself whatever is chosen: Cards can only fit it in its place.
+    const bool fixed = client->minSize().width() > 0.0 && client->minSize().height() > 0.0
+        && client->minSize() == client->maxSize();
     const auto known = m_sizesItself.constFind(window);
-    if (known != m_sizesItself.cend() && known->named == named) return known->sizes;
+    if (known != m_sizesItself.cend() && known->named == named) return known->sizes || (fixed && known->launched);
     if (known != m_sizesItself.cend())
         qInfo() << "Kadunce" << Revision << logNameOf(window) << "renamed itself from" << known->named;
     const qint64 pid = client->pid();
@@ -925,7 +929,7 @@ bool Effect::sizesItselfForCardStage(const KWin::EffectWindow *window) const
         m_sizesItself.insert(window, {named, true, lineage, true});
         return true;
     }
-    const bool sizes = sizesItself(origin, choice, launcherChoice);
+    const bool sizes = sizesItself(origin, choice, launcherChoice) || (fixed && startedByLauncher(origin));
     m_sizesItself.insert(window, {named, sizes, lineage, startedByLauncher(origin)});
     if (sizes && pid > 1) m_sizesItselfProcesses.insert(pid);
     if (sizes)

@@ -12,13 +12,21 @@ namespace Kadunce
 
 namespace
 {
-// A window that cannot be resized, as a game in a window, is only moved: each
-// resize asked of it came back a whole point or two smaller, and Cards asked
-// again from there, so it shrank step by step.
-void placeCard(KWin::Window *client, const KWin::RectF &place)
+// Whether the window cannot be resized, as a game in a window.
+bool fixedSize(const KWin::Window *client)
 {
     const QSizeF least = client->minSize();
-    if (least.width() > 0.0 && least.height() > 0.0 && least == client->maxSize()) client->move(QPointF(place.x(), place.y()));
+    return least.width() > 0.0 && least.height() > 0.0 && least == client->maxSize();
+}
+// A window that cannot be resized is only moved while it stands at its size:
+// asked its own size again, it came back a point or two smaller each time and
+// shrank step by step. Fitted into a smaller place, or given room back, it is
+// sized.
+void placeCard(KWin::Window *client, const KWin::RectF &place)
+{
+    const KWin::RectF frame = client->moveResizeGeometry();
+    if (fixedSize(client) && std::abs(frame.width() - place.width()) <= 2.0
+        && std::abs(frame.height() - place.height()) <= 2.0) client->move(QPointF(place.x(), place.y()));
     else client->moveResize(place);
 }
 // How long room a panel gave up must stay free before the Active card takes it.
@@ -1741,8 +1749,18 @@ std::optional<KWin::RectF> CardStageController::ownPlaceOf(KWin::LogicalOutput *
 {
     const KWin::Window *client = window->window();
     const KWin::RectF frame = client->moveResizeGeometry();
-    const QSizeF least = client->minSize();
-    const auto own = ownPlace(m_ownSizes.value(window), ownFillOf(client), ownRectOf(frame),
+    QSizeF least = client->minSize();
+    OwnSizeRecord record = m_ownSizes.value(window);
+    // §2: one that cannot be resized keeps the size it asks for, fitted in
+    // the place, so it is never left reaching past it and takes room a panel
+    // gives back; its frame after a fit is not a size of its own.
+    if (fixedSize(client)) {
+        const KWin::RectF inner = client->clientGeometry();
+        record.width = least.width() + frame.width() - inner.width();
+        record.height = least.height() + frame.height() - inner.height();
+        least = QSizeF();
+    }
+    const auto own = ownPlace(record, ownFillOf(client), ownRectOf(frame),
                               ownRectOf(KWin::RectF(activeTarget(output))),
                               ownRectOf(KWin::RectF(KWin::effects->clientArea(KWin::MaximizeArea, window))),
                               least.width(), least.height());
