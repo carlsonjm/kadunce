@@ -12,6 +12,15 @@ namespace Kadunce
 
 namespace
 {
+// A window that cannot be resized, as a game in a window, is only moved: each
+// resize asked of it came back a whole point or two smaller, and Cards asked
+// again from there, so it shrank step by step.
+void placeCard(KWin::Window *client, const KWin::RectF &place)
+{
+    const QSizeF least = client->minSize();
+    if (least.width() > 0.0 && least.height() > 0.0 && least == client->maxSize()) client->move(QPointF(place.x(), place.y()));
+    else client->moveResize(place);
+}
 // How long room a panel gave up must stay free before the Active card takes it.
 constexpr int WorkAreaGrowWait = 6000;
 // The keyboard's handover hides and shows its keys within 150 ms.
@@ -192,7 +201,7 @@ CardStageController::CardStageController(CardStageHost *host)
         }
         if (!grows || !m_workAreaFollow) {
             QScopedValueRollback<bool> applying(m_applyingWindowState, true);
-            client->moveResize(KWin::RectF(target));
+            placeCard(client, KWin::RectF(target));
         }
         KWin::effects->addRepaintFull();
         qInfo() << "Kadunce Active source settle" << logNameOf(window)
@@ -735,7 +744,7 @@ bool CardStageController::enterActive()
                         << changed->frameGeometry() << "at" << since.elapsed() << "ms";
             });
     }
-    if (!ownSize || ownFillOf(client) == OwnFill::None) client->moveResize(KWin::RectF(target));
+    if (!ownSize || ownFillOf(client) == OwnFill::None) placeCard(client, KWin::RectF(target));
     if (ownSize) lookAtOwnSize(effectWindow);
     // Publish Active before asking KWin to activate the client. The resulting
     // windowActivated signal is synchronous on some Plasma versions and must
@@ -841,7 +850,7 @@ void CardStageController::settleCardsInActivePlace(const QList<QPointer<KWin::Ef
             const KWin::RectF own(activeTargetFor(tablet, window));
             if (client->isFullScreen() || client->maximizeMode() != KWin::MaximizeRestore
                 || client->moveResizeGeometry() == own) continue;
-            client->moveResize(own);
+            placeCard(client, own);
             ++settled;
             continue;
         }
@@ -1790,7 +1799,7 @@ void CardStageController::settleOwnSize(const QPointer<KWin::EffectWindow> &wind
     if (!ownSizeAsserts(*found, ownRectOf(placed), ownRectOf(*wanted))) return;
     const int attempt = found->asserts;
     QScopedValueRollback<bool> applying(m_applyingWindowState, true);
-    client->moveResize(*wanted);
+    placeCard(client, *wanted);
     KWin::effects->addRepaintFull();
     qInfo() << "Kadunce" << Revision << logNameOf(window) << "sizes itself; Cards holds it to"
             << (fill == OwnFill::WorkArea ? "the whole work area" : "its own size in the Active place")
@@ -1824,7 +1833,7 @@ void CardStageController::sizingChanged(KWin::EffectWindow *window)
                     ownRectOf(ownBeforeCards(m_activeRestore, client->frameGeometry())), m_openingClock.elapsed());
         if (const auto wanted = ownPlaceOf(tablet, window)) {
             QScopedValueRollback<bool> applying(m_applyingWindowState, true);
-            client->moveResize(*wanted);
+            placeCard(client, *wanted);
         }
         lookAtOwnSize(window);
     } else {

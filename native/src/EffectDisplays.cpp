@@ -922,11 +922,11 @@ bool Effect::sizesItselfForCardStage(const KWin::EffectWindow *window) const
     // names it: an app that builds its window again keeps what its first one
     // was.
     if (!choice && !launcherChoice && pid > 1 && m_sizesItselfProcesses.contains(pid)) {
-        m_sizesItself.insert(window, {named, true, lineage});
+        m_sizesItself.insert(window, {named, true, lineage, true});
         return true;
     }
     const bool sizes = sizesItself(origin, choice, launcherChoice);
-    m_sizesItself.insert(window, {named, sizes, lineage});
+    m_sizesItself.insert(window, {named, sizes, lineage, startedByLauncher(origin)});
     if (sizes && pid > 1) m_sizesItselfProcesses.insert(pid);
     if (sizes)
         qInfo() << "Kadunce" << Revision << logNameOf(window) << "sizes itself: Cards places it at its own size"

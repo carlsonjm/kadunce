@@ -1157,10 +1157,10 @@ bool Effect::floatsAtItsOwnSize(const KWin::EffectWindow *window) const
     const QString identity = applicationIdentity(window);
     if (identity.startsWith(QStringLiteral("co.goodinput.Shuffle."), Qt::CaseInsensitive)
         && !window->hasDecoration()) return true;
-    // A window that cannot be resized fills no pane and no Active card; a game a launcher starts is a card at its own size (§4).
+    // A window that cannot be resized fills no pane and no Active card; a game a launcher starts is a card all the same (§4).
     const QSizeF least = window->window()->minSize();
     const QSizeF most = window->window()->maxSize();
-    return least.width() > 0.0 && least.height() > 0.0 && least == most && !sizesItselfForCardStage(window);
+    return least.width() > 0.0 && least.height() > 0.0 && least == most && (sizesItselfForCardStage(window), !m_sizesItself.value(window).launched);
 }
 
 void Effect::centreFloatingWindow(KWin::EffectWindow *window, KWin::LogicalOutput *on)

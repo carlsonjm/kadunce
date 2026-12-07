@@ -186,9 +186,9 @@ shows the desktop again.
 ### Apps that size themselves
 
 Games and apps that Steam, Lutris, Heroic, Prism Launcher, Bolt or Waydroid
-start, and RuneLite, keep the size they choose, fixed or not; the launchers'
+start, and RuneLite, keep the size they choose; the launchers'
 own windows are ordinary cards. Maximized, in a Stack or as a pane, such a card
-fills the work area; restored, it returns to its own size. Spread marks them.
+fills the work area; restored, it returns to its own size. Spread marks them; a fixed size is only moved.
 `kaduncerc` `[SizesItself]` chooses per app or per launcher,
 and Search can set it for a window (`TETTEGOUCHE-CONTEXT.md`).
 
