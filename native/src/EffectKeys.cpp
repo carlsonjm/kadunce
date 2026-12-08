@@ -170,10 +170,25 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
     if (!method || !method->isEnabled() || method->isVisible()) return;
     KWin::TextInputV3Interface *input = KWin::waylandServer()->seat()->textInputV3();
-    if (!input || !input->isEnabled()
-        || input->contentPurpose() != KWin::TextInputContentPurpose::Terminal) return;
+    if (!input || !input->isEnabled()) return;
     const KWin::Window *target = method->activeWindow();
     if (!target || (target != window.data() && !window->hasTransient(target, true))) return;
+    // The compositor shows the keys only as a field takes the text, so a tap
+    // on a field that already has it, its keys put away, brings none: a
+    // browser asks once, as the field is focused. A terminal says where its
+    // cursor is nowhere useful, so any tap in it asks. Any other field is
+    // asked for when the tap, still holding its text a moment later, landed
+    // on the line of its cursor.
+    if (input->contentPurpose() != KWin::TextInputContentPurpose::Terminal) {
+        const KWin::RectF cursor = method->cursorRectangle();
+        KWin::TouchInputRedirection *touch = KWin::input() ? KWin::input()->touch() : nullptr;
+        if (cursor.height() <= 0.0 || !touch) return;
+        const QPointF finger = touch->position();
+        const double reach = cursor.height() / 2.0;
+        if (!target->frameGeometry().contains(finger)
+            || finger.y() < cursor.top() - reach || finger.y() > cursor.bottom() + reach) return;
+    }
+    qInfo() << "Kadunce raises the keys for a tap on the field holding the text in" << logNameOf(target);
     raiseKeyboard();
 }
 

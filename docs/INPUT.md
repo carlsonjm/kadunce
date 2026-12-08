@@ -71,7 +71,7 @@ bottom edge is theirs.
 | `Meta+Left`, `Meta+Right` | The card before or after opens, round a Stack. |
 | `Meta+Tab`, `Meta+Shift+Tab` | The next or previous card of the Stack. |
 | `Meta+Ctrl+Shift+Left`, `Right` | It and its Stack go to the workspace beside. |
-| Keyboard in Control Center or the tray, or a tap in a terminal | The keys rise; the Active card makes room. After a keyboard types, taps bring none until it goes. |
+| Control Center or tray keyboard, or a tap on the typing line | The keys rise; the Active card makes room. After a keyboard types, taps bring none until it goes. |
 | Point in any other gutter | An arrow; nothing resizes there. |
 
 ## Bento
