@@ -444,6 +444,29 @@ void Effect::arrangeLayoutCards(bool order)
                 QTimer::singleShot(LayoutStandRetryMs, this, [self, tries] { (*self)(tries - 1); });
             };
             if (m_carriedWindow || m_nativeCarry || m_releasing) return later(QStringLiteral("a window is carried"));
+            // A pair on a display holding cards came back as two cards: they
+            // are paired again as Meta+B pairs them, the left shape's window
+            // on the left, and stand in their shapes on the next try.
+            if (shapes.size() == 2 && !m_desktopStage->hasSessionOnOutput(name) && m_currentSession) {
+                const auto windowOf = [](const QString &id) -> KWin::EffectWindow * {
+                    KWin::EffectWindow *found = nullptr;
+                    for (KWin::EffectWindow *candidate : KWin::effects->stackingOrder())
+                        if (candidate && !candidate->isDeleted() && windowIdentity(candidate) == id) found = candidate;
+                    return found;
+                };
+                const bool firstLeft = shapes.at(0).shape.x <= shapes.at(1).shape.x;
+                KWin::EffectWindow *left = windowOf(shapes.at(firstLeft ? 0 : 1).windowId);
+                KWin::EffectWindow *right = windowOf(shapes.at(firstLeft ? 1 : 0).windowId);
+                SessionScope scope(this, m_currentSession, stageKeyFor(output));
+                if (left && right && m_cardStage->canOwnCards(output) && m_cardStage->liveCardIndex(left) >= 0
+                    && m_cardStage->liveCardIndex(right) >= 0
+                    && pairCardsIntoBento(output, left, right, BentoSidePlacement{false, true})) {
+                    qInfo() << "Kadunce" << Revision << "paired" << logNameOf(left) << "and" << logNameOf(right)
+                            << "again as a saved layout keeps them";
+                    observeCardOwnership();
+                    return later(QStringLiteral("its pair was only just formed"));
+                }
+            }
             QList<KWin::EffectWindow *> windows;
             std::vector<BentoRect> rects;
             for (const auto &shape : shapes) {
