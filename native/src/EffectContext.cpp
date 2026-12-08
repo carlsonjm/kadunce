@@ -620,6 +620,16 @@ QString Effect::workspaceContext() const
         {QStringLiteral("focus"), focus.isEmpty()
             ? QJsonValue(QJsonValue::Null) : QJsonValue(focus)},
         {QStringLiteral("applications"), applications},
+        // Application windows on another workspace: Search brings one here
+        // rather than start the application again.
+        {QStringLiteral("elsewhere"), [this] {
+            QJsonArray elsewhere;
+            for (KWin::EffectWindow *window : KWin::effects->stackingOrder())
+                if (isApplicationWindow(window, true) && !isApplicationWindow(window))
+                    elsewhere.append(QJsonObject{{QStringLiteral("windowId"), windowIdentity(window)},
+                                                 {QStringLiteral("appId"), applicationIdentity(window)}});
+            return elsewhere;
+        }()},
         {QStringLiteral("cardStage"), inUseStage},
         // Spread's last frame on the display that owns cards, as drawn.
         {QStringLiteral("spreadPaintOrder"), m_spreadPaintOrder},
@@ -657,7 +667,8 @@ bool Effect::activateApplicationWindow(const QString &windowId)
     for (auto iterator = windows.crbegin(); iterator != windows.crend();
          ++iterator) {
         KWin::EffectWindow *window = *iterator;
-        if (!isApplicationWindow(window)
+        // One on another workspace comes as Settings says apps come.
+        if (!isApplicationWindow(window, true)
             || windowIdentity(window) != requested
             || !window->window()) {
             continue;
