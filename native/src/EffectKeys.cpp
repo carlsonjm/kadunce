@@ -73,8 +73,19 @@ void Effect::followKeysWorkArea()
         m_keysWorkAreaRelease.stop();
         // Keys back before a panel returned find the area already held.
         if (m_keysWorkAreas.isEmpty()) {
-            for (const KWin::LogicalOutput *output : KWin::effects->screens())
-                m_keysWorkAreas.insert(output, KWin::effects->clientArea(KWin::MaximizeArea, output));
+            for (const KWin::LogicalOutput *output : KWin::effects->screens()) {
+                KWin::RectF work = KWin::effects->clientArea(KWin::MaximizeArea, output);
+                // A hidden panel only peeking in lends the keys nothing: the
+                // room it takes is the card's again once it goes, keys or not.
+                const auto widen = [&work, output](const std::optional<QRect> &home) {
+                    if (!home || !QRectF(output->geometry()).intersects(QRectF(*home))) return;
+                    work.setTop(std::min(work.top(), double(home->top())));
+                    work.setBottom(std::max(work.bottom(), double(home->y() + home->height())));
+                };
+                widen(m_cardStage->peekHome());
+                forEachDisplayStage([&widen](CardStageController &stage) { widen(stage.peekHome()); });
+                m_keysWorkAreas.insert(output, work);
+            }
         }
         return;
     }
@@ -153,6 +164,13 @@ void Effect::raiseKeyboard()
 void Effect::tapEndedForInput(const KWin::Window *window)
 {
     if (!window || !m_inputRouter) return;
+    // A field asking for the text is the tap's answer, wherever the cursor
+    // it last reported stood: a browser moving the text to another of its
+    // fields asks again, and reports the new cursor only later.
+    if (!m_textAskWatch)
+        if (KWin::TextInputV3Interface *input = KWin::waylandServer()->seat()->textInputV3())
+            m_textAskWatch = connect(input, &KWin::TextInputV3Interface::enableRequested, this,
+                                     [this] { m_textAskedSince.start(); });
     // An application that asks for the keys itself does so as the finger
     // lifts; this waits long enough for it to have done so.
     constexpr int OwnAskMs = 250;
@@ -165,15 +183,48 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
 {
     // Another touch since belongs to whatever that touch does.
     // Nor does it ask for keys while a real keyboard typed on is attached.
-    if (!window || !m_inputRouter || m_inputRouter->touchEvents() != touchEvents
-        || m_inputRouter->latestTouchKept() || m_typedKeyboards.any()) return;
+    if (!window || !m_inputRouter || m_inputRouter->touchEvents() != touchEvents) return;
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
-    if (!method || !method->isEnabled() || method->isVisible()) return;
+    if (!method || method->isVisible()) return;
     KWin::TextInputV3Interface *input = KWin::waylandServer()->seat()->textInputV3();
-    if (!input || !input->isEnabled()
-        || input->contentPurpose() != KWin::TextInputContentPurpose::Terminal) return;
     const KWin::Window *target = method->activeWindow();
-    if (!target || (target != window.data() && !window->hasTransient(target, true))) return;
+    // Each tap on a window the keys could type into says why it brought none.
+    const auto none = [&window](const char *why) {
+        qInfo() << "Kadunce tap on" << logNameOf(window.data()) << "brings no keys:" << why;
+    };
+    if (m_inputRouter->latestTouchKept()) return none("Kadunce kept the touch");
+    if (m_typedKeyboards.any()) {
+        qInfo() << "Kadunce tap on" << logNameOf(window.data())
+                << "brings no keys: a keyboard attached has been typed on:" << typedHold();
+        return;
+    }
+    if (!method->isEnabled()) return none("the on-screen keyboard is turned off");
+    if (!input || !input->isEnabled()) return none("no field holds the text");
+    if (!target || (target != window.data() && !window->hasTransient(target, true)))
+        return none("the text is in another window");
+    // The compositor shows the keys only as a field takes the text, so a tap
+    // on a field that already has it, its keys put away, brings none: a
+    // browser asks once, as the field is focused.
+    // A field that asked for the text since the tap began was the one
+    // tapped. A terminal says where its cursor is nowhere useful, so any tap
+    // in it asks. Any other field is asked for when the tap landed on the
+    // line of its cursor.
+    constexpr qint64 AskedWithTapMs = 600;
+    const bool askedNow = m_textAskedSince.isValid() && m_textAskedSince.elapsed() < AskedWithTapMs;
+    if (!askedNow && input->contentPurpose() != KWin::TextInputContentPurpose::Terminal) {
+        const KWin::RectF cursor = method->cursorRectangle();
+        KWin::TouchInputRedirection *touch = KWin::input() ? KWin::input()->touch() : nullptr;
+        if (cursor.height() <= 0.0 || !touch) return none("its field does not say where its cursor is");
+        const QPointF finger = touch->position();
+        const double reach = cursor.height() / 2.0;
+        if (!target->frameGeometry().contains(finger)
+            || finger.y() < cursor.top() - reach || finger.y() > cursor.bottom() + reach) {
+            qInfo() << "Kadunce tap on" << logNameOf(window.data()) << "brings no keys: off the cursor's line"
+                    << finger << cursor;
+            return;
+        }
+    }
+    qInfo() << "Kadunce raises the keys for a tap on the field holding the text in" << logNameOf(target);
     raiseKeyboard();
 }
 
@@ -435,6 +486,7 @@ void Effect::keepUnaskedKeyboardDown()
     qInfo().nospace() << "Kadunce kept the keyboard down for "
                       << (target ? logNameOf(target) : QStringLiteral("no window"))
                       << ": " << refusal;
+    if (m_typedKeyboards.any()) qInfo() << "Kadunce keyboard holding the keys:" << typedHold();
 }
 
 namespace
@@ -444,7 +496,23 @@ bool isRealKeyboard(const KWin::InputDevice *device)
 {
     return device && device->isKeyboard() && TypedKeyboards::isRealKeyboardPath(device->sysPath());
 }
+
+QString keyboardName(quintptr device)
+{
+    if (KWin::input())
+        for (const KWin::InputDevice *each : KWin::input()->devices())
+            if (quintptr(each) == device) return each->name();
+    return QStringLiteral("a keyboard since gone");
+}
 } // namespace
+
+// Which keyboard holds the keys from taps, and how long since it typed.
+QString Effect::typedHold() const
+{
+    return QStringLiteral("%1, %2 ms since its last key")
+        .arg(keyboardName(m_typedKeyboards.lastDevice()))
+        .arg(m_typedKeyboards.quietMs());
+}
 
 // Hears every key and switch before anything acts on it, and acts on none:
 // what it learns is handled on the next turn, outside KWin's input handling.
@@ -512,6 +580,11 @@ void Effect::keyboardTypedOn(quintptr device, quint32 code)
         for (const KWin::InputDevice *each : KWin::input()->devices())
             if (quintptr(each) == device) typedOn = each;
     if (!typedOn) return;
+    // A key after a quiet spell says which keyboard holds the keys from taps.
+    constexpr qint64 QuietMs = 2000;
+    if (const qint64 quiet = m_typedKeyboards.quietMs(); quiet < 0 || quiet >= QuietMs)
+        qInfo() << "Kadunce hears" << typedOn->name() << typedOn->sysPath() << "type key" << code << "after"
+                << quiet << "ms quiet";
     if (m_typedKeyboards.keyPressed(device, code))
         qInfo() << "Kadunce keeps taps from bringing the keys while" << typedOn->name() << "stays attached";
     // Keys a tap brought go once the person types on a real keyboard

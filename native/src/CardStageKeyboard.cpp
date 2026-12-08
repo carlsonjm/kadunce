@@ -599,7 +599,7 @@ void CardStageController::updateKeyboardRoom(bool resting)
     // Room is made for keys typing into this card, never for keys another
     // window asked for while the card waits behind it.
     auto keyboardTop = m_host->inputPanelTopForCardStage(tablet);
-    if (!keyboardTop) noteKeyboardRoomRefused("the keys are not on this display, or not the person's");
+    if (!keyboardTop) noteKeyboardRoomRefused("no keys are up for the person on this display");
     else if (!m_host->keyboardTypesIntoForCardStage(window)) noteKeyboardRoomRefused("the keys type into another window");
     else m_keyboardRoomRefused.clear();
     // Keys typing into another window over the card, as Search's field does,
@@ -680,18 +680,17 @@ void CardStageController::updateKeyboardRoom(bool resting)
 
 void CardStageController::noteKeyboardRoomRefused(const char *why)
 {
-    // Said only while keys are on screen, and once for each reason in a row.
+    // Said once for each reason in a row, whether the keys' window is shown
+    // or not: keys asked for whose window an effect cannot see yet are the
+    // case to tell apart.
     const KWin::EffectWindow *panel = KWin::effects->inputPanel();
-    if (!panel || panel->isDeleted() || !panel->isVisible()) {
-        m_keyboardRoomRefused.clear();
-        return;
-    }
     const QString reason = QString::fromLatin1(why);
     if (reason == m_keyboardRoomRefused) return;
     m_keyboardRoomRefused = reason;
     const auto window = m_activeRestore.window;
     qInfo() << "Kadunce keyboard room for" << (window && !window->isDeleted() ? logNameOf(window) : QStringLiteral("no card"))
-            << "not made:" << reason << "; panel" << panel->frameGeometry().toRect();
+            << "not made:" << reason << "; panel" << (panel ? panel->frameGeometry().toRect() : KWin::Rect())
+            << (!panel ? "none" : panel->isDeleted() ? "deleted" : panel->isVisible() ? "shown" : "not shown");
 }
 
 } // namespace Kadunce
