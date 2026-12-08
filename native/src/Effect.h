@@ -1395,7 +1395,7 @@ private:
     TypedKeyboards m_typedKeyboards;
     struct TypedKeyboardSpy;
     std::shared_ptr<TypedKeyboardSpy> m_typedKeyboardSpy; // shared: see m_signInGlassSpy
-    void watchTypedKeyboards();
+    void watchTypedKeyboards(); QString typedHold() const;
     void dropTypedKeyboardSpy(); void dropEdgeSwipeKeyboard();
     void keyboardTypedOn(quintptr device, quint32 code);
     void typedKeyboardsForgotten(const char *why);

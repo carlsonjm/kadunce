@@ -193,7 +193,11 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
         qInfo() << "Kadunce tap on" << logNameOf(window.data()) << "brings no keys:" << why;
     };
     if (m_inputRouter->latestTouchKept()) return none("Kadunce kept the touch");
-    if (m_typedKeyboards.any()) return none("a keyboard attached has been typed on");
+    if (m_typedKeyboards.any()) {
+        qInfo() << "Kadunce tap on" << logNameOf(window.data())
+                << "brings no keys: a keyboard attached has been typed on:" << typedHold();
+        return;
+    }
     if (!method->isEnabled()) return none("the on-screen keyboard is turned off");
     if (!input || !input->isEnabled()) return none("no field holds the text");
     if (!target || (target != window.data() && !window->hasTransient(target, true)))
@@ -482,6 +486,7 @@ void Effect::keepUnaskedKeyboardDown()
     qInfo().nospace() << "Kadunce kept the keyboard down for "
                       << (target ? logNameOf(target) : QStringLiteral("no window"))
                       << ": " << refusal;
+    if (m_typedKeyboards.any()) qInfo() << "Kadunce keyboard holding the keys:" << typedHold();
 }
 
 namespace
@@ -491,7 +496,23 @@ bool isRealKeyboard(const KWin::InputDevice *device)
 {
     return device && device->isKeyboard() && TypedKeyboards::isRealKeyboardPath(device->sysPath());
 }
+
+QString keyboardName(quintptr device)
+{
+    if (KWin::input())
+        for (const KWin::InputDevice *each : KWin::input()->devices())
+            if (quintptr(each) == device) return each->name();
+    return QStringLiteral("a keyboard since gone");
+}
 } // namespace
+
+// Which keyboard holds the keys from taps, and how long since it typed.
+QString Effect::typedHold() const
+{
+    return QStringLiteral("%1, %2 ms since its last key")
+        .arg(keyboardName(m_typedKeyboards.lastDevice()))
+        .arg(m_typedKeyboards.quietMs());
+}
 
 // Hears every key and switch before anything acts on it, and acts on none:
 // what it learns is handled on the next turn, outside KWin's input handling.
@@ -559,6 +580,11 @@ void Effect::keyboardTypedOn(quintptr device, quint32 code)
         for (const KWin::InputDevice *each : KWin::input()->devices())
             if (quintptr(each) == device) typedOn = each;
     if (!typedOn) return;
+    // A key after a quiet spell says which keyboard holds the keys from taps.
+    constexpr qint64 QuietMs = 2000;
+    if (const qint64 quiet = m_typedKeyboards.quietMs(); quiet < 0 || quiet >= QuietMs)
+        qInfo() << "Kadunce hears" << typedOn->name() << typedOn->sysPath() << "type key" << code << "after"
+                << quiet << "ms quiet";
     if (m_typedKeyboards.keyPressed(device, code))
         qInfo() << "Kadunce keeps taps from bringing the keys while" << typedOn->name() << "stays attached";
     // Keys a tap brought go once the person types on a real keyboard

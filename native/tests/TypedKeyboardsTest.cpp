@@ -50,6 +50,15 @@ int main()
     {
         TypedKeyboards typed;
         require(!typed.any(), "nothing counts before anything types");
+        require(typed.quietMs() == -1 && typed.lastDevice() == 0, "nothing has typed");
+    }
+    // The last key says which keyboard typed and how long ago.
+    {
+        TypedKeyboards typed;
+        typed.keyPressed(Falchion, KeyA);
+        typed.keyPressed(Cover, KeyEsc);
+        require(typed.lastDevice() == Falchion, "a key that types nothing does not take the hold");
+        require(typed.quietMs() >= 0 && typed.quietMs() < TypedKeyboards::PutDownMs, "it typed just now");
     }
     // A mouse receiver and a controller that call themselves keyboards send
     // buttons, never text, and never count.

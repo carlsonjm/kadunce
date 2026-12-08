@@ -11,11 +11,11 @@ namespace Kadunce
 // The real keyboards the person has typed on, while they stay attached.
 //
 // A tap on a text field brings the on-screen keys up unless one of them was
-// typed on in the last minute: someone typing on a keyboard is using it, and
-// a finger on the screen is choosing where to type, not asking for keys. A
-// keyboard switched off leaves its receiver plugged in and says nothing, so
-// a minute without a key is taken as the person having put it down; if they
-// type on it again, the keys a tap brought go. The keys also come back once
+// typed on in the last few seconds: someone typing on a keyboard is using it,
+// and a finger on the screen is choosing where to type, not asking for keys.
+// A keyboard switched off leaves its receiver plugged in and says nothing, so
+// a tap after a pause brings the keys; if the person types on the keyboard
+// again, the keys a tap brought go at once, so a wrong guess costs a moment. The keys also come back once
 // every keyboard typed on has gone, or the tablet's own cover has come off.
 //
 // A device counts only once it has typed a letter, a digit or a mark. Many
@@ -58,6 +58,7 @@ public:
     {
         if (!device || !typesText(code)) return false;
         m_lastTyped.start();
+        m_lastDevice = device;
         if (m_typed.contains(device)) return false;
         m_typed.insert(device);
         return true;
@@ -74,16 +75,23 @@ public:
     // person now holds a tablet.
     void forget() { m_typed.clear(); }
 
-    // Whether a keyboard still attached was typed on within the last minute.
+    // How long a keyboard goes without a key before a tap brings the keys.
+    static constexpr qint64 PutDownMs = 5 * 1000;
+
+    // Whether a keyboard still attached was typed on within PutDownMs.
     [[nodiscard]] bool any() const
     {
-        constexpr qint64 PutDownMs = 60 * 1000;
         return !m_typed.isEmpty() && m_lastTyped.isValid() && m_lastTyped.elapsed() < PutDownMs;
     }
+    // The milliseconds since the last key that typed text, or -1 for none.
+    [[nodiscard]] qint64 quietMs() const { return m_lastTyped.isValid() ? m_lastTyped.elapsed() : -1; }
+    // The device that typed it.
+    [[nodiscard]] quintptr lastDevice() const { return m_lastDevice; }
     [[nodiscard]] qsizetype count() const { return m_typed.size(); }
 
 private:
     QSet<quintptr> m_typed;
     QElapsedTimer m_lastTyped;
+    quintptr m_lastDevice = 0;
 };
 } // namespace Kadunce
