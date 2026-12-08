@@ -68,9 +68,66 @@ QString signInId()
 }
 } // namespace
 
+void Effect::watchCardDraws(KWin::EffectWindow *window)
+{
+    // When each window last drew and was last given a new size, so a card
+    // seen sliding in with an old picture says whether its app drew at the
+    // size it was given while it waited behind the one shown.
+    if (!window || m_drawStamps.contains(window) || !window->isNormalWindow()) return;
+    m_drawStamps.insert(window, {-1, -1, QRectF(window->frameGeometry()).size()});
+    connect(window, &KWin::EffectWindow::windowDamaged, this, [this](KWin::EffectWindow *drawn) {
+        if (auto stamps = m_drawStamps.find(drawn); stamps != m_drawStamps.end()) stamps->drawn = steadyMs();
+    });
+    connect(window, &KWin::EffectWindow::windowFrameGeometryChanged, this, [this](KWin::EffectWindow *moved, const QRectF &) {
+        auto stamps = m_drawStamps.find(moved);
+        const QSizeF size = QRectF(moved->frameGeometry()).size();
+        if (stamps == m_drawStamps.end() || stamps->size == size) return;
+        stamps->size = size;
+        stamps->resized = steadyMs();
+        // A card waiting behind the one shown: whether its app draws the size
+        // it was given before it is seen.
+        if (liveCardIndex(moved) < 0 || moved == KWin::effects->activeWindow()) return;
+        const qint64 asked = stamps->resized;
+        QTimer::singleShot(1000, this, [this, guarded = QPointer<KWin::EffectWindow>(moved), asked, size] {
+            if (!guarded || guarded->isDeleted()) return;
+            const auto stamps = m_drawStamps.constFind(guarded);
+            if (stamps == m_drawStamps.cend() || stamps->resized != asked) return;
+            qInfo() << "Kadunce draw check: waiting card" << logNameOf(guarded) << "given" << size
+                    << (stamps->drawn >= asked ? "drew it after" : "has not drawn it in")
+                    << (stamps->drawn >= asked ? stamps->drawn - asked : 1000) << "ms"
+                    << (guarded->isX11Client() ? "X11" : "Wayland") << (guarded->window() && guarded->window()->isHidden() ? "hidden" : "");
+        });
+    });
+}
+
+void Effect::reportShownDraw(KWin::EffectWindow *window)
+{
+    // A card coming forward: whether the picture it comes with was drawn at
+    // the size it stands at, and when its app next draws.
+    const auto stamps = window ? m_drawStamps.constFind(window) : m_drawStamps.cend();
+    if (stamps == m_drawStamps.cend() || liveCardIndex(window) < 0) return;
+    const qint64 now = steadyMs();
+    const bool stale = stamps->resized >= 0 && stamps->drawn < stamps->resized;
+    qInfo() << "Kadunce draw check: shown" << logNameOf(window) << (window->isX11Client() ? "X11" : "Wayland")
+             << "at" << window->frameGeometry().size() << "resized"
+             << (stamps->resized < 0 ? QStringLiteral("never") : QString::number(now - stamps->resized) + QStringLiteral(" ms ago"))
+             << "last drew" << (stamps->drawn < 0 ? QStringLiteral("never") : QString::number(now - stamps->drawn) + QStringLiteral(" ms ago"))
+             << (stale ? "STALE: not drawn at this size" : "drawn at this size");
+    auto *watch = new QObject(this);
+    QTimer::singleShot(2000, watch, &QObject::deleteLater);
+    connect(window, &KWin::EffectWindow::windowDamaged, watch, [this, watch, now](KWin::EffectWindow *drawn) {
+        qInfo() << "Kadunce draw check:" << logNameOf(drawn) << "drew" << (steadyMs() - now) << "ms after it was shown";
+        watch->deleteLater();
+    });
+}
+
 void Effect::startWorkspaceMemory()
 {
     m_sessionStartedMs = steadyMs();
+    for (KWin::EffectWindow *window : KWin::effects->stackingOrder()) watchCardDraws(window);
+    connect(KWin::effects, &KWin::EffectsHandler::windowAdded, this, &Effect::watchCardDraws);
+    connect(KWin::effects, &KWin::EffectsHandler::windowActivated, this, &Effect::reportShownDraw);
+    connect(KWin::effects, &KWin::EffectsHandler::windowDeleted, this, [this](KWin::EffectWindow *gone) { m_drawStamps.remove(gone); });
     m_signInSettle.setSingleShot(true);
     connect(&m_signInSettle, &QTimer::timeout, this, &Effect::settleSignIn);
     m_memory = Memory::MemoryFile::decode(readSmallFile(memoryPath()));

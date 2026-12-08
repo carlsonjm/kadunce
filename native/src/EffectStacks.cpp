@@ -948,15 +948,18 @@ void Effect::toggleOwnedPresentation(bool growToActive)
             return;
         }
     }
-    // From the desktop, Spread opens whatever is selected in it.
+    // In Spread, a layout's card chosen brings its layout back. Only Spread
+    // can: an Active card in a Stack with a pane opens Spread like any other,
+    // and a layout that cannot come back never leaves the person without
+    // Spread or the card they chose.
     if (m_cardStage->selectedIsBentoGroup()
-        && m_cardStage->presentation() != CardPresentation::Desktop) {
-        if (!m_cardStage->resumeSelectedBentoProjection()) {
-            qWarning() << "Kadunce" << Revision
-                       << "declined to resume the selected Bento layout";
+        && m_cardStage->presentation() == CardPresentation::Spread) {
+        if (m_cardStage->resumeSelectedBentoProjection()) {
+            observeCardOwnership();
+            return;
         }
-        observeCardOwnership();
-        return;
+        qWarning() << "Kadunce" << Revision
+                   << "declined to resume the selected Bento layout; Spread closes on the card instead";
     }
     m_cardStage->toggle(growToActive);
     observeCardOwnership();

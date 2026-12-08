@@ -208,8 +208,11 @@ void CardStageController::followWorkArea(bool now)
                 || card->window()->isInteractiveMove() || card->window()->isInteractiveResize())
                 continue;
             const KWin::RectF placed = card->window()->moveResizeGeometry();
-            if (placed.top() < place.top() - 1 || placed.left() < place.left() - 1
-                || placed.bottom() > place.bottom() + 1 || placed.right() > place.right() + 1)
+            // Room a panel takes while Spread is open shrinks no card, as it
+            // never shrinks the Active one below: shrinking those behind
+            // alone drew it taller than its neighbours.
+            if (m_presentation == CardPresentation::Active && (placed.top() < place.top() - 1 || placed.left() < place.left() - 1
+                || placed.bottom() > place.bottom() + 1 || placed.right() > place.right() + 1))
                 reaching.append(card);
         }
         if (!reaching.isEmpty()) {
@@ -217,6 +220,9 @@ void CardStageController::followWorkArea(bool now)
             settleCardsInActivePlace(reaching);
             for (const auto &card : std::as_const(reaching))
                 if (!m_workAreaShrunk.contains(card)) m_workAreaShrunk.append(card);
+        } else if (m_presentation == CardPresentation::Spread) {
+            m_workAreaShrunk.clear();
+            growCardsIntoSpreadPlace(tablet);
         } else if (!m_workAreaShrunk.isEmpty()) {
             // The room is back: those it made smaller stand in the whole
             // place again, so one picked next arrives at its size and does
@@ -571,6 +577,10 @@ void CardStageController::updateKeyboardRoom(bool resting)
     if (!m_active || m_presentation != CardPresentation::Active
         || !m_activeRestore.valid || !window || window->isDeleted()
         || !window->window() || !tablet) {
+        noteKeyboardRoomRefused(!m_active ? "the card stage is off"
+            : m_presentation != CardPresentation::Active ? "no card is Active"
+            : !m_activeRestore.valid || !window || window->isDeleted() || !window->window() ? "no Active card is kept"
+            : "no tablet display");
         return;
     }
     auto *client = window->window();
@@ -579,11 +589,19 @@ void CardStageController::updateKeyboardRoom(bool resting)
         || client->isFullScreen() || client->maximizeMode() != KWin::MaximizeRestore
         || client->quickTileMode() != KWin::QuickTileMode{}
         || m_host->sizesItselfForCardStage(window)) {
+        noteKeyboardRoomRefused(client->isInteractiveMove() || client->isInteractiveResize() ? "the card is being moved"
+            : client->isFullScreen() ? "the card is full screen"
+            : client->maximizeMode() != KWin::MaximizeRestore ? "the card is maximized"
+            : client->quickTileMode() != KWin::QuickTileMode{} ? "the card is tiled"
+            : "the card sizes itself");
         return;
     }
     // Room is made for keys typing into this card, never for keys another
     // window asked for while the card waits behind it.
     auto keyboardTop = m_host->inputPanelTopForCardStage(tablet);
+    if (!keyboardTop) noteKeyboardRoomRefused("the keys are not on this display, or not the person's");
+    else if (!m_host->keyboardTypesIntoForCardStage(window)) noteKeyboardRoomRefused("the keys type into another window");
+    else m_keyboardRoomRefused.clear();
     // Keys typing into another window over the card, as Search's field does,
     // still cover its foot: room it was given stays, and none is made.
     const bool roomGiven = m_keyboardRoom
@@ -658,6 +676,22 @@ void CardStageController::updateKeyboardRoom(bool resting)
             m_keyboardRoom->base.height(), resting)) {
         askKeyboardRoom(client, *ask);
     }
+}
+
+void CardStageController::noteKeyboardRoomRefused(const char *why)
+{
+    // Said only while keys are on screen, and once for each reason in a row.
+    const KWin::EffectWindow *panel = KWin::effects->inputPanel();
+    if (!panel || panel->isDeleted() || !panel->isVisible()) {
+        m_keyboardRoomRefused.clear();
+        return;
+    }
+    const QString reason = QString::fromLatin1(why);
+    if (reason == m_keyboardRoomRefused) return;
+    m_keyboardRoomRefused = reason;
+    const auto window = m_activeRestore.window;
+    qInfo() << "Kadunce keyboard room for" << (window && !window->isDeleted() ? logNameOf(window) : QStringLiteral("no card"))
+            << "not made:" << reason << "; panel" << panel->frameGeometry().toRect();
 }
 
 } // namespace Kadunce

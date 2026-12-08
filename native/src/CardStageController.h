@@ -669,6 +669,7 @@ public:
     bool startBehindLayout();
     // On Connected, Spread's panes stand at whole card size until resumed.
     void standPanesInCardPlace();
+    void growCardsIntoSpreadPlace(KWin::LogicalOutput *output, bool opening = false);
     void stopBehindLayoutIfEmpty();
     // Active, showing Spread, and holding no card nor guest: nothing to choose.
     [[nodiscard]] bool emptySpread() const;
@@ -1018,6 +1019,8 @@ private:
     // Keys that vanish without saying where they are going may be back at
     // once, as the keyboard's handover blinks them: the room waits this long.
     QTimer m_keyboardRoomGrace;
+    // Why keys on screen were last given no room, said once each time it changes.
+    QString m_keyboardRoomRefused; void noteKeyboardRoomRefused(const char *why);
     bool m_keyboardRoomReturnDue = false;
     // The keys are taken to rest once they have not moved for a moment, and
     // where they said they were going is kept until they do.
