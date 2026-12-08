@@ -680,18 +680,17 @@ void CardStageController::updateKeyboardRoom(bool resting)
 
 void CardStageController::noteKeyboardRoomRefused(const char *why)
 {
-    // Said only while keys are on screen, and once for each reason in a row.
+    // Said once for each reason in a row, whether the keys' window is shown
+    // or not: keys asked for whose window an effect cannot see yet are the
+    // case to tell apart.
     const KWin::EffectWindow *panel = KWin::effects->inputPanel();
-    if (!panel || panel->isDeleted() || !panel->isVisible()) {
-        m_keyboardRoomRefused.clear();
-        return;
-    }
     const QString reason = QString::fromLatin1(why);
     if (reason == m_keyboardRoomRefused) return;
     m_keyboardRoomRefused = reason;
     const auto window = m_activeRestore.window;
     qInfo() << "Kadunce keyboard room for" << (window && !window->isDeleted() ? logNameOf(window) : QStringLiteral("no card"))
-            << "not made:" << reason << "; panel" << panel->frameGeometry().toRect();
+            << "not made:" << reason << "; panel" << (panel ? panel->frameGeometry().toRect() : KWin::Rect())
+            << (!panel ? "none" : panel->isDeleted() ? "deleted" : panel->isVisible() ? "shown" : "not shown");
 }
 
 } // namespace Kadunce

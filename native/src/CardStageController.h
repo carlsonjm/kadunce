@@ -320,6 +320,8 @@ public:
     // the Active card, its bottom edge follows their top, and the card has its
     // height back when they go.
     void refreshKeyboardRoom();
+    // Where the Active card stood before a peeking panel moved it, while it is moved.
+    [[nodiscard]] std::optional<QRect> peekHome() const { return m_peekShifted ? std::optional<QRect>(m_peekHome) : std::nullopt; }
     // The keys said where they are going: their top edge comes to rest at
     // `top`, in `durationMs`.
     void keyboardHeading(double top, int durationMs);

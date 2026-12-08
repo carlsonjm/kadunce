@@ -73,8 +73,19 @@ void Effect::followKeysWorkArea()
         m_keysWorkAreaRelease.stop();
         // Keys back before a panel returned find the area already held.
         if (m_keysWorkAreas.isEmpty()) {
-            for (const KWin::LogicalOutput *output : KWin::effects->screens())
-                m_keysWorkAreas.insert(output, KWin::effects->clientArea(KWin::MaximizeArea, output));
+            for (const KWin::LogicalOutput *output : KWin::effects->screens()) {
+                KWin::RectF work = KWin::effects->clientArea(KWin::MaximizeArea, output);
+                // A hidden panel only peeking in lends the keys nothing: the
+                // room it takes is the card's again once it goes, keys or not.
+                const auto widen = [&work, output](const std::optional<QRect> &home) {
+                    if (!home || !QRectF(output->geometry()).intersects(QRectF(*home))) return;
+                    work.setTop(std::min(work.top(), double(home->top())));
+                    work.setBottom(std::max(work.bottom(), double(home->y() + home->height())));
+                };
+                widen(m_cardStage->peekHome());
+                forEachDisplayStage([&widen](CardStageController &stage) { widen(stage.peekHome()); });
+                m_keysWorkAreas.insert(output, work);
+            }
         }
         return;
     }
@@ -165,14 +176,21 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
 {
     // Another touch since belongs to whatever that touch does.
     // Nor does it ask for keys while a real keyboard typed on is attached.
-    if (!window || !m_inputRouter || m_inputRouter->touchEvents() != touchEvents
-        || m_inputRouter->latestTouchKept() || m_typedKeyboards.any()) return;
+    if (!window || !m_inputRouter || m_inputRouter->touchEvents() != touchEvents) return;
     KWin::InputMethod *method = KWin::kwinApp()->inputMethod();
-    if (!method || !method->isEnabled() || method->isVisible()) return;
+    if (!method || method->isVisible()) return;
     KWin::TextInputV3Interface *input = KWin::waylandServer()->seat()->textInputV3();
-    if (!input || !input->isEnabled()) return;
     const KWin::Window *target = method->activeWindow();
-    if (!target || (target != window.data() && !window->hasTransient(target, true))) return;
+    // Each tap on a window the keys could type into says why it brought none.
+    const auto none = [&window](const char *why) {
+        qInfo() << "Kadunce tap on" << logNameOf(window.data()) << "brings no keys:" << why;
+    };
+    if (m_inputRouter->latestTouchKept()) return none("Kadunce kept the touch");
+    if (m_typedKeyboards.any()) return none("a keyboard attached has been typed on");
+    if (!method->isEnabled()) return none("the on-screen keyboard is turned off");
+    if (!input || !input->isEnabled()) return none("no field holds the text");
+    if (!target || (target != window.data() && !window->hasTransient(target, true)))
+        return none("the text is in another window");
     // The compositor shows the keys only as a field takes the text, so a tap
     // on a field that already has it, its keys put away, brings none: a
     // browser asks once, as the field is focused. A terminal says where its
@@ -182,11 +200,15 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
     if (input->contentPurpose() != KWin::TextInputContentPurpose::Terminal) {
         const KWin::RectF cursor = method->cursorRectangle();
         KWin::TouchInputRedirection *touch = KWin::input() ? KWin::input()->touch() : nullptr;
-        if (cursor.height() <= 0.0 || !touch) return;
+        if (cursor.height() <= 0.0 || !touch) return none("its field does not say where its cursor is");
         const QPointF finger = touch->position();
         const double reach = cursor.height() / 2.0;
         if (!target->frameGeometry().contains(finger)
-            || finger.y() < cursor.top() - reach || finger.y() > cursor.bottom() + reach) return;
+            || finger.y() < cursor.top() - reach || finger.y() > cursor.bottom() + reach) {
+            qInfo() << "Kadunce tap on" << logNameOf(window.data()) << "brings no keys: off the cursor's line"
+                    << finger << cursor;
+            return;
+        }
     }
     qInfo() << "Kadunce raises the keys for a tap on the field holding the text in" << logNameOf(target);
     raiseKeyboard();
