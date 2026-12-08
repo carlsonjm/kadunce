@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
+#include <QElapsedTimer>
 #include <QSet>
 #include <QString>
 #include <QtGlobal>
@@ -9,12 +10,13 @@ namespace Kadunce
 {
 // The real keyboards the person has typed on, while they stay attached.
 //
-// A tap on a text field brings the on-screen keys up only while this is
-// empty: someone who has typed on a keyboard they plugged in or paired is
-// using it, and a finger on the screen is choosing where to type, not asking
-// for keys. The keys come back by themselves once every keyboard typed on has
-// gone, unplugged, out of range or asleep, or the tablet's own cover has come
-// off.
+// A tap on a text field brings the on-screen keys up unless one of them was
+// typed on in the last minute: someone typing on a keyboard is using it, and
+// a finger on the screen is choosing where to type, not asking for keys. A
+// keyboard switched off leaves its receiver plugged in and says nothing, so
+// a minute without a key is taken as the person having put it down; if they
+// type on it again, the keys a tap brought go. The keys also come back once
+// every keyboard typed on has gone, or the tablet's own cover has come off.
 //
 // A device counts only once it has typed a letter, a digit or a mark. Many
 // devices call themselves keyboards without being one a person types on: a
@@ -54,7 +56,9 @@ public:
     // count for the first time.
     bool keyPressed(quintptr device, quint32 code)
     {
-        if (!device || !typesText(code) || m_typed.contains(device)) return false;
+        if (!device || !typesText(code)) return false;
+        m_lastTyped.start();
+        if (m_typed.contains(device)) return false;
         m_typed.insert(device);
         return true;
     }
@@ -70,10 +74,16 @@ public:
     // person now holds a tablet.
     void forget() { m_typed.clear(); }
 
-    [[nodiscard]] bool any() const { return !m_typed.isEmpty(); }
+    // Whether a keyboard still attached was typed on within the last minute.
+    [[nodiscard]] bool any() const
+    {
+        constexpr qint64 PutDownMs = 60 * 1000;
+        return !m_typed.isEmpty() && m_lastTyped.isValid() && m_lastTyped.elapsed() < PutDownMs;
+    }
     [[nodiscard]] qsizetype count() const { return m_typed.size(); }
 
 private:
     QSet<quintptr> m_typed;
+    QElapsedTimer m_lastTyped;
 };
 } // namespace Kadunce
