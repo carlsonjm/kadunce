@@ -164,6 +164,13 @@ void Effect::raiseKeyboard()
 void Effect::tapEndedForInput(const KWin::Window *window)
 {
     if (!window || !m_inputRouter) return;
+    // A field asking for the text is the tap's answer, wherever the cursor
+    // it last reported stood: a browser moving the text to another of its
+    // fields asks again, and reports the new cursor only later.
+    if (!m_textAskWatch)
+        if (KWin::TextInputV3Interface *input = KWin::waylandServer()->seat()->textInputV3())
+            m_textAskWatch = connect(input, &KWin::TextInputV3Interface::enableRequested, this,
+                                     [this] { m_textAskedSince.start(); });
     // An application that asks for the keys itself does so as the finger
     // lifts; this waits long enough for it to have done so.
     constexpr int OwnAskMs = 250;
@@ -172,7 +179,7 @@ void Effect::tapEndedForInput(const KWin::Window *window)
                         events = m_inputRouter->touchEvents()] { raiseKeysForTerminalTap(tapped, events); });
 }
 
-void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touchEvents, bool again)
+void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touchEvents)
 {
     // Another touch since belongs to whatever that touch does.
     // Nor does it ask for keys while a real keyboard typed on is attached.
@@ -193,11 +200,14 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
         return none("the text is in another window");
     // The compositor shows the keys only as a field takes the text, so a tap
     // on a field that already has it, its keys put away, brings none: a
-    // browser asks once, as the field is focused. A terminal says where its
-    // cursor is nowhere useful, so any tap in it asks. Any other field is
-    // asked for when the tap, still holding its text a moment later, landed
-    // on the line of its cursor.
-    if (input->contentPurpose() != KWin::TextInputContentPurpose::Terminal) {
+    // browser asks once, as the field is focused.
+    // A field that asked for the text since the tap began was the one
+    // tapped. A terminal says where its cursor is nowhere useful, so any tap
+    // in it asks. Any other field is asked for when the tap landed on the
+    // line of its cursor.
+    constexpr qint64 AskedWithTapMs = 600;
+    const bool askedNow = m_textAskedSince.isValid() && m_textAskedSince.elapsed() < AskedWithTapMs;
+    if (!askedNow && input->contentPurpose() != KWin::TextInputContentPurpose::Terminal) {
         const KWin::RectF cursor = method->cursorRectangle();
         KWin::TouchInputRedirection *touch = KWin::input() ? KWin::input()->touch() : nullptr;
         if (cursor.height() <= 0.0 || !touch) return none("its field does not say where its cursor is");
@@ -205,12 +215,6 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
         const double reach = cursor.height() / 2.0;
         if (!target->frameGeometry().contains(finger)
             || finger.y() < cursor.top() - reach || finger.y() > cursor.bottom() + reach) {
-            // A field the tap has just moved the text to says where its
-            // cursor is a moment after the last one's: it is read once more.
-            if (!again) {
-                QTimer::singleShot(250, this, [this, window, touchEvents] { raiseKeysForTerminalTap(window, touchEvents, true); });
-                return;
-            }
             qInfo() << "Kadunce tap on" << logNameOf(window.data()) << "brings no keys: off the cursor's line"
                     << finger << cursor;
             return;
