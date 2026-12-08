@@ -599,7 +599,9 @@ void CardStageController::updateKeyboardRoom(bool resting)
     // Room is made for keys typing into this card, never for keys another
     // window asked for while the card waits behind it.
     auto keyboardTop = m_host->inputPanelTopForCardStage(tablet);
-    if (!keyboardTop) noteKeyboardRoomRefused("the keys are not on this display, or not the person's");
+    const KWin::EffectWindow *keys = KWin::effects->inputPanel();
+    if (!keyboardTop) noteKeyboardRoomRefused(!keys || keys->isDeleted() || !keys->isVisible() ? "the keys are down"
+        : "the keys are not on this display, or not the person's");
     else if (!m_host->keyboardTypesIntoForCardStage(window)) noteKeyboardRoomRefused("the keys type into another window");
     else m_keyboardRoomRefused.clear();
     // Keys typing into another window over the card, as Search's field does,

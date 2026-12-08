@@ -172,7 +172,7 @@ void Effect::tapEndedForInput(const KWin::Window *window)
                         events = m_inputRouter->touchEvents()] { raiseKeysForTerminalTap(tapped, events); });
 }
 
-void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touchEvents)
+void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touchEvents, bool again)
 {
     // Another touch since belongs to whatever that touch does.
     // Nor does it ask for keys while a real keyboard typed on is attached.
@@ -205,6 +205,12 @@ void Effect::raiseKeysForTerminalTap(QPointer<KWin::Window> window, quint64 touc
         const double reach = cursor.height() / 2.0;
         if (!target->frameGeometry().contains(finger)
             || finger.y() < cursor.top() - reach || finger.y() > cursor.bottom() + reach) {
+            // A field the tap has just moved the text to says where its
+            // cursor is a moment after the last one's: it is read once more.
+            if (!again) {
+                QTimer::singleShot(250, this, [this, window, touchEvents] { raiseKeysForTerminalTap(window, touchEvents, true); });
+                return;
+            }
             qInfo() << "Kadunce tap on" << logNameOf(window.data()) << "brings no keys: off the cursor's line"
                     << finger << cursor;
             return;
