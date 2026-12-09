@@ -11,11 +11,11 @@ namespace Kadunce
 // The real keyboards the person has typed on, while they stay attached.
 //
 // A tap on a text field brings the on-screen keys up unless one of them was
-// typed on in the last few seconds: someone typing on a keyboard is using it,
-// and a finger on the screen is choosing where to type, not asking for keys.
-// A keyboard switched off leaves its receiver plugged in and says nothing, so
-// a tap after a pause brings the keys; if the person types on the keyboard
-// again, the keys a tap brought go at once, so a wrong guess costs a moment. The keys also come back once
+// typed on in the last ten minutes: someone typing on a keyboard is using it,
+// moving between it and the screen, and a finger on the screen is choosing
+// where to type, not asking for keys. A keyboard switched off leaves its
+// receiver plugged in and says nothing, so ten quiet minutes free the keys;
+// Control Center's keyboard raises them at any time. The keys also come back once
 // every keyboard typed on has gone, or the tablet's own cover has come off.
 //
 // A device counts only once it has typed a letter, a digit or a mark. Many
@@ -76,7 +76,7 @@ public:
     void forget() { m_typed.clear(); }
 
     // How long a keyboard goes without a key before a tap brings the keys.
-    static constexpr qint64 PutDownMs = 5 * 1000;
+    static constexpr qint64 PutDownMs = 10 * 60 * 1000;
 
     // Whether a keyboard still attached was typed on within PutDownMs.
     [[nodiscard]] bool any() const
