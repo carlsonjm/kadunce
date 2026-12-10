@@ -65,8 +65,8 @@ window is in `CARD-LIFECYCLE.md`.
   gives up the colours, then name length, leaving circles holding numbers. `+`
   is a circle. Cards show the application icon, name and window title, less
   any repeat of the name; a Stack is one card with Spread's closed-stack edges
-  behind it; rested on, its cards hang under it. Crowded rows shrink like
-  browser tabs, then slide to the chosen card.
+  behind it; rested on, its cards hang under it. Crowded rows shorten
+  titles, then show icons, then slide to the chosen.
 - The rows float apart, unlined. What the finger is on lifts, lighter, larger
   and softly shadowed, as does the tab whose cards hang. Cards rise to meet a
   nearing finger, the chosen one toward the lift line; the card in hand is the

@@ -53,17 +53,23 @@ int main()
     check(std::abs(work.first().center().x() - layout.tabs[1].center().x()) < 1.0, "one card hangs straight under its tab");
     check(layout.cards[2].isEmpty() && layout.empty[2].center().x() > layout.tabs[1].right(), "an empty workspace says so under its own tab");
 
-    // A crowded row gives up its words as a browser's tabs do, longest
-    // first; past the icons alone it slides to keep the chosen card in view.
+    // A crowded row shortens its titles, never its names; still too wide,
+    // every card is its icon alone; past that it slides to the chosen card.
     {
         QList<TableCardContent> many;
-        for (int i = 0; i < 12; ++i) many.append({u"Application %1"_s.arg(i), u"A long window title for card %1"_s.arg(i)});
+        for (int i = 0; i < 8; ++i) many.append({u"App %1"_s.arg(i), u"A long window title for card number %1"_s.arg(i)});
         const QList<QList<TableCardContent>> crowded{many, {}, {}};
         const auto shrunk = layoutTable(display, tabs, crowded, QString(), u"Empty."_s, metrics);
-        check(!shrunk.overflowing[0], "twelve cards fit once their words give way");
+        check(!shrunk.overflowing[0], "eight cards fit once their titles give way");
         check(shrunk.cards[0].first().left() >= 12 && shrunk.cards[0].last().right() <= display.width() - 12 + 0.5,
               "the shortened row stays on the display");
-        check(shrunk.textWidths[0].first() < 150, "the words gave way");
+        check(shrunk.textWidths[0].first() < 150 && shrunk.textWidths[0].first() >= metrics.measure(u"App 0"_s, 13, true),
+              "the titles gave way, the names did not");
+        QList<TableCardContent> named;
+        for (int i = 0; i < 14; ++i) named.append({u"Application %1"_s.arg(i), u"Title"_s});
+        const QList<QList<TableCardContent>> full{named, {}, {}};
+        const auto icons = layoutTable(display, tabs, full, QString(), u"Empty."_s, metrics);
+        check(icons.textWidths[0].first() == 0 && !icons.overflowing[0], "names that would be cut leave the icons alone");
         QList<TableCardContent> lots;
         for (int i = 0; i < 40; ++i) lots.append({u"App %1"_s.arg(i), u"Title"_s});
         const QList<QList<TableCardContent>> packed{lots, {}, {}};

@@ -286,16 +286,18 @@ inline TableLayout layoutTable(const QSizeF &display, const QList<TableTabConten
     layout.membersTop = layout.lift + (StemHeight - LineGap);
     layout.membersLift = layout.membersTop + cardHeight + LineGap;
     // A row of cards hanging centred under a tab's centre, kept on the display.
-    // A row wider than the display gives up its words as a browser's tabs
-    // do, the longest first, down to the icon alone; wider still, it starts
-    // at the display's left and slides to keep the card `shown` in view.
+    // A row wider than the display shortens the window titles, never below
+    // the application's name; still too wide, every card is its icon alone,
+    // as no name is ever cut. Wider still, it starts at the display's left
+    // and slides to keep the card `shown` in view.
     const auto hang = [&](const QList<TableCardContent> &own, double centre, QList<QRectF> &rects, QList<double> &texts,
                           double top, int shown) {
         QList<double> frames;
         QList<double> words;
+        QList<double> names;
         for (const auto &card : own) {
-            words.append(std::max(metrics.measure(card.application, CardAppSize, true),
-                std::min(metrics.measure(card.title, CardTitleSize, false), CardTitleMaximum)));
+            names.append(metrics.measure(card.application, CardAppSize, true));
+            words.append(std::max(names.last(), std::min(metrics.measure(card.title, CardTitleSize, false), CardTitleMaximum)));
             frames.append(CardPadLeft + CardIcon + CardInnerGap + CardPadRight
                 + std::min(card.stacked, SliversShown) * SliverStep);
         }
@@ -303,23 +305,29 @@ inline TableLayout layoutTable(const QSizeF &display, const QList<TableTabConten
         const double room = display.width() - 2 * TrayEdge;
         double frameTotal = CardGap * (own.size() - 1);
         double wordTotal = 0.0;
+        double nameTotal = 0.0;
         for (int i = 0; i < own.size(); ++i) {
             frameTotal += frames[i];
             wordTotal += words[i];
+            nameTotal += names[i];
         }
-        if (frameTotal + wordTotal > room && wordTotal > 0.0) {
-            // The cap every name shortens to, found as the tab row finds its own.
-            QList<double> sorted = words;
-            std::sort(sorted.begin(), sorted.end(), std::greater<>());
-            double overflow = frameTotal + wordTotal - room;
-            double cap = sorted.first();
-            for (int i = 0; i < sorted.size() && overflow > 0; ++i) {
-                const double next = i + 1 < sorted.size() ? sorted[i + 1] : 0.0;
-                const double cut = std::min(overflow, (cap - next) * (i + 1));
-                cap -= cut / (i + 1);
-                overflow -= cut;
+        if (frameTotal + nameTotal > room) {
+            for (int i = 0; i < own.size(); ++i) {
+                words[i] = 0.0;
+                frames[i] -= CardInnerGap;
             }
-            for (double &word : words) word = std::min(word, std::max(0.0, cap));
+        } else if (frameTotal + wordTotal > room) {
+            // The titles shorten evenly, the longest first, each to no less
+            // than its application's name.
+            double low = 0.0;
+            double high = *std::max_element(words.cbegin(), words.cend());
+            for (int step = 0; step < 40; ++step) {
+                const double cap = (low + high) / 2.0;
+                double total = frameTotal;
+                for (int i = 0; i < own.size(); ++i) total += std::max(names[i], std::min(words[i], cap));
+                (total > room ? high : low) = cap;
+            }
+            for (int i = 0; i < own.size(); ++i) words[i] = std::max(names[i], std::min(words[i], low));
         }
         QList<double> widths;
         double trayWidth = -CardGap;

@@ -281,7 +281,8 @@ Item {
         anchors.left: parent.left
         anchors.leftMargin: 16
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        // A crowded row's cards are their icons alone.
+        spacing: (face.entry.textWidth || 0) > 0 ? 8 : 0
         Item {
             width: 24
             height: 24
@@ -308,6 +309,7 @@ Item {
         }
         Column {
             anchors.verticalCenter: parent.verticalCenter
+            visible: (face.entry.textWidth || 0) > 0
             Text {
                 width: face.entry.textWidth || 0
                 text: face.entry.application || ""
