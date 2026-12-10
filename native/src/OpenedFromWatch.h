@@ -68,6 +68,26 @@ public:
         return OpenedFrom::landsFor(follows, views, card, window);
     }
     // A window its pair opens on its own: nothing is stood beside it.
+    // Whether the person's latest press could have asked for `window`: a
+    // shortcut, or a press on the window itself or on the desktop's own
+    // surfaces, the dock, a panel, Search or a notification. A press in
+    // another application's window cannot: that application asked for
+    // nothing, and a window raising itself then asked on its own.
+    [[nodiscard]] bool personAskedFor(const KWin::EffectWindow *window) const
+    {
+        const Press press = pressedNow(window);
+        switch (press.on) {
+        case OpenedFrom::Pressed::Nothing: return false;
+        case OpenedFrom::Pressed::Shortcut:
+        case OpenedFrom::Pressed::Itself: return true;
+        case OpenedFrom::Pressed::Card:
+        case OpenedFrom::Pressed::Later: return false;
+        case OpenedFrom::Pressed::Elsewhere: break;
+        }
+        return !m_pressed || !m_pressed->isNormalWindow();
+    }
+    // The latest press, named for the journal.
+    [[nodiscard]] QString latestPress() const { return pressedWords(pressedNow(nullptr)); }
     void keepApart(KWin::EffectWindow *window) { m_apart.append(window); }
     [[nodiscard]] bool standsAlone(const KWin::EffectWindow *window)
     {

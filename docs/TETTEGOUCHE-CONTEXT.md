@@ -79,14 +79,15 @@ must reject unknown major versions instead of guessing at fields.
   `paneStack` lists the cards waiting behind it. `sizesItself` says whether
   Cards leaves it at its own size; `setSizesItselfForWindow(windowId, sizes)`
   chooses that for its app.
+- `elsewhere`: other workspaces' application windows (`windowId`, `appId`);
+  `activateApplicationWindow` brings one here.
 - `cardStage`: the stage of the display in use (the one last touched or
   focused): whether Card Stage is active, its presentation, the selected
   card UUID, and ordered selected-stack member UUIDs. The presentation is one
   of `inactive`, `cardLine` (Spread), `bento` (the display shows its Bento
   layout while Card Stage holds its cards hidden), `desktop` (the card display
   shows the Plasma desktop while Card Stage holds its cards hidden), or
-  `active`. `cardLine` is a frozen interface value that a later versioned
-  migration renames. `spreadClosing` is `true` while the presentation is
+  `active`. `spreadClosing` is `true` while the presentation is
   still `cardLine` but already on its way to `active`: the chosen or new card
   growing to its Active place, or the row folding back under three fingers
   let go short. It is signalled as the closing begins, so a panel that leaves

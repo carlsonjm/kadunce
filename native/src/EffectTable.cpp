@@ -7,6 +7,7 @@
 #include <KLocalizedString>
 #include "EffectInternal.h"
 #include "BringHere.h"
+#include "OpenedFromWatch.h"
 
 namespace Kadunce
 {
@@ -141,7 +142,11 @@ void Effect::handleWindowDesktopsChanged(KWin::EffectWindow *window)
 {
     if (!window || window->isDeleted()) return;
     DesktopSession *holder = sessionHolding(window);
-    if (holder && bringHereInstead(window, holder->desktop, applicationIdentity(window))) return;
+    if (holder
+        && bringHereInstead(window, holder->desktop, applicationIdentity(window),
+                            !m_openedFrom || m_openedFrom->personAskedFor(window),
+                            m_openedFrom ? m_openedFrom->latestPress() : QString()))
+        return;
     // A window a workspace holds that stands on a second one too: named, so
     // whatever put it there is found (it was KDE's own key on a pane).
     if (holder && !window->isOnAllDesktops() && window->desktops().size() > 1)
