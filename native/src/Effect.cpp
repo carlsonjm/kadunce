@@ -1609,14 +1609,12 @@ void Effect::handleWindowActivated(KWin::EffectWindow *window)
         noteDisplayInUse(window->screen());
         qInfo() << "Kadunce" << Revision << "the desktop of" << window->screen()->name() << "is in use";
     }
-    // Read before anything returns early, so every activation is counted.
     const bool spreadShown = m_cardStage->isActive()
         && m_cardStage->presentation() == CardPresentation::Spread;
     const bool toWindowBefore = window && window == m_lastActiveApplication;
     const bool notesKeysBack = m_notesKeysReturn.activated(isNotesSurface(window),
         spreadShown, toWindowBefore);
-    // KWin may name no window between Search going and the card it hands
-    // the keys to, which is no activation of anything.
+    // KWin may name no window between Search going and the card it hands the keys to.
     const bool searchKeysBack = window
         && m_searchKeysReturn.activated(isSearchSurface(window), spreadShown, toWindowBefore);
     if (m_holdingDependents) return;
@@ -1631,7 +1629,6 @@ void Effect::handleWindowActivated(KWin::EffectWindow *window)
         return;
     }
     keysLeftOpening(window);
-    // A closing pane's next card keeps the focus KWin handed elsewhere.
     if (m_closeFocusTo && window != m_closeFocusTo && isApplicationWindow(window)
         && !m_closeFocusTo->isDeleted() && m_desktopStage->managesWindow(m_closeFocusTo)) {
         qInfo() << "Kadunce" << Revision << "kept the focus on" << logNameOf(m_closeFocusTo)
@@ -1641,8 +1638,11 @@ void Effect::handleWindowActivated(KWin::EffectWindow *window)
     }
     if (m_settlingWindow && window != m_settlingWindow) clearDropSettle();
     if (m_carriedWindow && window != m_carriedWindow && m_carryRuntime) m_carryRuntime->cancel();
+    // Asked for by name (Search's open app): a pick, even of focus returning.
+    const bool askedByName = window && window == m_activationAsked;
+    if (askedByName) m_activationAsked.clear();
     if (isApplicationWindow(window) && m_guestFocusReturn) {
-        const bool restored = window == m_guestFocusReturn;
+        const bool restored = window == m_guestFocusReturn && !askedByName;
         m_guestFocusReturn.clear();
         if (restored) {
             qInfo() << "Kadunce" << Revision << "kept Spread as focus returned to"
@@ -1681,7 +1681,7 @@ void Effect::handleWindowActivated(KWin::EffectWindow *window)
         // A guest gives up the keyboard as it hides, and KWin hands focus back
         // to the card that held it before. That is the guest going, not a
         // request to open the card.
-        if (window == focusedBefore) {
+        if (window == focusedBefore && !askedByName) {
             qInfo() << "Kadunce" << Revision << "kept Spread as focus returned to"
                     << logNameOf(window);
             return;

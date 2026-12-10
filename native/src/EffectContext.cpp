@@ -674,12 +674,18 @@ bool Effect::activateApplicationWindow(const QString &windowId)
             continue;
         }
 
+        // Asked for by name: a pick, even of the window focus would return
+        // to as Search goes (handleWindowActivated).
+        m_activationAsked = window;
+        const bool alreadyActive = KWin::effects->activeWindow() == window;
         closeLauncherGuest();
         if (window->isMinimized()) {
             window->unminimize();
         }
         KWin::workspace()->raiseWindow(window->window());
         KWin::workspace()->activateWindow(window->window(), true);
+        // Already active, KWin says nothing; Spread still comes to it.
+        if (alreadyActive && m_activationAsked == window) handleWindowActivated(window);
         return true;
     }
     return false;

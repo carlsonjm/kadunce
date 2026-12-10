@@ -1893,7 +1893,7 @@ private:
     KWin::Rect launcherGuestExpandedTarget(KWin::LogicalOutput *output) const;
     // The card KWin will hand focus back to as a guest gives up the keyboard,
     // and the application card that last held focus.
-    QPointer<KWin::EffectWindow> m_guestFocusReturn;
+    QPointer<KWin::EffectWindow> m_guestFocusReturn; QPointer<KWin::EffectWindow> m_activationAsked; // asked for by name (activateApplicationWindow)
     quint64 m_guestFocusReturnGeneration = 0;
     QPointer<KWin::EffectWindow> m_lastActiveApplication;
     // A display's desktop clicked since an application last held focus, where
