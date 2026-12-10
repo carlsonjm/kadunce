@@ -80,6 +80,18 @@ struct TableLayout {
     double depth = 0.0;
     double lift = 0.0;
     double cardHeight = 0.0;
+    // The card a row wider than the display was slid to keep in view, and
+    // which rows are wider than the display.
+    int shownWorkspace = -1;
+    int shownCard = -1;
+    QList<bool> overflowing;
+    // Whether choosing that card moves its row: a row wider than the display
+    // slides to the card chosen in it.
+    [[nodiscard]] bool slidesTo(int workspace, int card) const
+    {
+        return workspace >= 0 && workspace < overflowing.size() && overflowing[workspace]
+            && (workspace != shownWorkspace || card != shownCard);
+    }
     QList<QRectF> tabs;
     QList<double> nameWidths;
     TableTabParts parts = TableTabParts::All;
@@ -171,10 +183,13 @@ inline double tableTabFrame(const TableTabContent &tab, TableTabParts parts)
 inline TableLayout layoutTable(const QSizeF &display, const QList<TableTabContent> &tabs,
     const QList<QList<TableCardContent>> &cards, const QString &plusLabel,
     const QString &emptyLabel, const TableMetrics &metrics, bool withPlus = true,
-    const QString &removeLabel = QString(), const QList<TableCardContent> &plusCards = {})
+    const QString &removeLabel = QString(), const QList<TableCardContent> &plusCards = {},
+    int shownWorkspace = -1, int shownCard = -1)
 {
     using namespace TableSizes;
     TableLayout layout;
+    layout.shownWorkspace = shownWorkspace;
+    layout.shownCard = shownCard;
     layout.row = tableRowHeight(display.height());
     layout.tabsTop = display.height() * 0.04;
     layout.stemHeight = StemHeight;
@@ -271,22 +286,55 @@ inline TableLayout layoutTable(const QSizeF &display, const QList<TableTabConten
     layout.membersTop = layout.lift + (StemHeight - LineGap);
     layout.membersLift = layout.membersTop + cardHeight + LineGap;
     // A row of cards hanging centred under a tab's centre, kept on the display.
+    // A row wider than the display gives up its words as a browser's tabs
+    // do, the longest first, down to the icon alone; wider still, it starts
+    // at the display's left and slides to keep the card `shown` in view.
     const auto hang = [&](const QList<TableCardContent> &own, double centre, QList<QRectF> &rects, QList<double> &texts,
-                          double top) {
-        QList<double> widths;
-        double trayWidth = -CardGap;
+                          double top, int shown) {
+        QList<double> frames;
+        QList<double> words;
         for (const auto &card : own) {
-            const double text = std::max(metrics.measure(card.application, CardAppSize, true),
-                std::min(metrics.measure(card.title, CardTitleSize, false), CardTitleMaximum));
-            const double width = CardPadLeft + CardIcon + CardInnerGap + text + CardPadRight
-                + std::min(card.stacked, SliversShown) * SliverStep;
-            widths.append(width);
-            texts.append(text);
-            trayWidth += width + CardGap;
+            words.append(std::max(metrics.measure(card.application, CardAppSize, true),
+                std::min(metrics.measure(card.title, CardTitleSize, false), CardTitleMaximum)));
+            frames.append(CardPadLeft + CardIcon + CardInnerGap + CardPadRight
+                + std::min(card.stacked, SliversShown) * SliverStep);
         }
         if (own.isEmpty()) return;
+        const double room = display.width() - 2 * TrayEdge;
+        double frameTotal = CardGap * (own.size() - 1);
+        double wordTotal = 0.0;
+        for (int i = 0; i < own.size(); ++i) {
+            frameTotal += frames[i];
+            wordTotal += words[i];
+        }
+        if (frameTotal + wordTotal > room && wordTotal > 0.0) {
+            // The cap every name shortens to, found as the tab row finds its own.
+            QList<double> sorted = words;
+            std::sort(sorted.begin(), sorted.end(), std::greater<>());
+            double overflow = frameTotal + wordTotal - room;
+            double cap = sorted.first();
+            for (int i = 0; i < sorted.size() && overflow > 0; ++i) {
+                const double next = i + 1 < sorted.size() ? sorted[i + 1] : 0.0;
+                const double cut = std::min(overflow, (cap - next) * (i + 1));
+                cap -= cut / (i + 1);
+                overflow -= cut;
+            }
+            for (double &word : words) word = std::min(word, std::max(0.0, cap));
+        }
+        QList<double> widths;
+        double trayWidth = -CardGap;
+        for (int i = 0; i < own.size(); ++i) {
+            widths.append(frames[i] + words[i]);
+            texts.append(words[i]);
+            trayWidth += widths.last() + CardGap;
+        }
         double left = std::clamp(centre - trayWidth / 2.0, TrayEdge,
             std::max(TrayEdge, display.width() - trayWidth - TrayEdge));
+        if (trayWidth > room && shown >= 0 && shown < widths.size()) {
+            double right = left - CardGap;
+            for (int i = 0; i <= shown; ++i) right += widths[i] + CardGap;
+            left -= std::max(0.0, right - (display.width() - TrayEdge));
+        }
         for (double width : widths) {
             rects.append(QRectF(left, top, width, cardHeight));
             left += width + CardGap;
@@ -297,7 +345,7 @@ inline TableLayout layoutTable(const QSizeF &display, const QList<TableTabConten
         QList<QRectF> rects;
         QList<double> texts;
         const QList<TableCardContent> own = w < cards.size() ? cards[w] : QList<TableCardContent>{};
-        hang(own, centre, rects, texts, layout.trayTop);
+        hang(own, centre, rects, texts, layout.trayTop, w == shownWorkspace ? shownCard : -1);
         // Each Stack's cards, centred under the Stack, kept on the display.
         QList<QList<QRectF>> memberRects;
         QList<QList<double>> memberTexts;
@@ -307,12 +355,14 @@ inline TableLayout layoutTable(const QSizeF &display, const QList<TableTabConten
                 for (const auto &member : own[c].members) hung.append({member.application, member.title, 0});
             QList<QRectF> placed;
             QList<double> placedTexts;
-            hang(hung, rects[c].center().x(), placed, placedTexts, layout.membersTop);
+            hang(hung, rects[c].center().x(), placed, placedTexts, layout.membersTop, -1);
             memberRects.append(placed);
             memberTexts.append(placedTexts);
         }
         layout.members.append(memberRects);
         layout.memberTextWidths.append(memberTexts);
+        layout.overflowing.append(!rects.isEmpty()
+            && rects.last().right() - rects.first().left() > display.width() - 2 * TrayEdge + 0.5);
         layout.cards.append(rects);
         layout.textWidths.append(texts);
         const double emptyWidth = metrics.measure(emptyLabel, CardTitleSize, false) + 28.0;
@@ -320,7 +370,7 @@ inline TableLayout layoutTable(const QSizeF &display, const QList<TableTabConten
             std::max(TrayEdge, display.width() - emptyWidth - TrayEdge)), layout.trayTop, emptyWidth, layout.row));
     }
     if (withPlus) {
-        hang(plusCards, layout.plus.center().x(), layout.plusCards, layout.plusTextWidths, layout.trayTop);
+        hang(plusCards, layout.plus.center().x(), layout.plusCards, layout.plusTextWidths, layout.trayTop, -1);
         layout.plusContents = plusCards;
     }
     return layout;

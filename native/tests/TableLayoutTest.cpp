@@ -53,6 +53,29 @@ int main()
     check(std::abs(work.first().center().x() - layout.tabs[1].center().x()) < 1.0, "one card hangs straight under its tab");
     check(layout.cards[2].isEmpty() && layout.empty[2].center().x() > layout.tabs[1].right(), "an empty workspace says so under its own tab");
 
+    // A crowded row gives up its words as a browser's tabs do, longest
+    // first; past the icons alone it slides to keep the chosen card in view.
+    {
+        QList<TableCardContent> many;
+        for (int i = 0; i < 12; ++i) many.append({u"Application %1"_s.arg(i), u"A long window title for card %1"_s.arg(i)});
+        const QList<QList<TableCardContent>> crowded{many, {}, {}};
+        const auto shrunk = layoutTable(display, tabs, crowded, QString(), u"Empty."_s, metrics);
+        check(!shrunk.overflowing[0], "twelve cards fit once their words give way");
+        check(shrunk.cards[0].first().left() >= 12 && shrunk.cards[0].last().right() <= display.width() - 12 + 0.5,
+              "the shortened row stays on the display");
+        check(shrunk.textWidths[0].first() < 150, "the words gave way");
+        QList<TableCardContent> lots;
+        for (int i = 0; i < 40; ++i) lots.append({u"App %1"_s.arg(i), u"Title"_s});
+        const QList<QList<TableCardContent>> packed{lots, {}, {}};
+        const auto start = layoutTable(display, tabs, packed, QString(), u"Empty."_s, metrics);
+        check(start.overflowing[0] && start.textWidths[0].first() == 0, "forty cards are icons, wider than the display");
+        check(start.cards[0].first().left() == 12, "a row wider than the display starts at its left");
+        const auto slid = layoutTable(display, tabs, packed, QString(), u"Empty."_s, metrics, true, QString(), {}, 0, 39);
+        check(std::abs(slid.cards[0].last().right() - (display.width() - 12)) < 0.5, "it slides to show the last card chosen");
+        const auto other = layoutTable(display, tabs, packed, QString(), u"Empty."_s, metrics, true, QString(), {}, 1, 39);
+        check(other.cards[0].first().left() == 12, "only the row the card is chosen in slides");
+    }
+
     const auto carrying = layoutTable(display, tabs, cards, u"New"_s, u"Empty."_s, metrics);
     check(carrying.plus.width() > carrying.row, "+ says New while a card is carried to it");
     const auto full = layoutTable(display, tabs, cards, QString(), u"Empty."_s, metrics, false);

@@ -42,8 +42,8 @@ window is in `CARD-LIFECYCLE.md`.
   does leaving one that a remembered session may yet bring applications back
   to (`REQUESTS.md` § Bringing apps back).
 - KDE's three-finger sideways swipe still flips to the neighbouring
-  workspace. Kadunce holds off KDE's desktop-name pop-up while it runs. The dock
-  lists the current workspace's applications.
+  workspace. Kadunce holds off KDE's desktop-name pop-up. The dock lists the
+  current workspace's applications.
 
 ## Presentation
 
@@ -51,8 +51,8 @@ window is in `CARD-LIFECYCLE.md`.
   you stay put; entering it switches desktop.
 - Over Spread, the tabs leave Spread in view: a workspace previews once a pull
   reaches its cards or a menu-bar tap chooses its tab.
-- Table opens where you call it: on the touchscreen for a finger, under the
-  pointer for the mouse and keys. A session has one Table.
+- Table opens where you call it: the touchscreen for a finger, else under the
+  pointer; one Table per session.
 - On the display holding the tabs, the dock's band hangs from the top edge
   behind the rows, darkening with a pull, full by the tabs, else fading down
   into place.
@@ -65,7 +65,8 @@ window is in `CARD-LIFECYCLE.md`.
   gives up the colours, then name length, leaving circles holding numbers. `+`
   is a circle. Cards show the application icon, name and window title, less
   any repeat of the name; a Stack is one card with Spread's closed-stack edges
-  behind it; rested on, its cards hang under it.
+  behind it; rested on, its cards hang under it. Crowded rows shrink like
+  browser tabs, then slide to the chosen card.
 - The rows float apart, unlined. What the finger is on lifts, lighter, larger
   and softly shadowed, as does the tab whose cards hang. Cards rise to meet a
   nearing finger, the chosen one toward the lift line; the card in hand is the
@@ -79,9 +80,9 @@ window is in `CARD-LIFECYCLE.md`.
 
 ## Invariants
 
-- Membership comes only from KWin's virtual-desktop APIs. Kadunce keeps no
-  parallel desktop model or persistence layer.
-- Virtual desktops and physical displays are independent dimensions.
+- Membership comes only from KWin's virtual-desktop APIs; Kadunce keeps no
+  parallel model of its own.
+- Virtual desktops and displays are independent.
 - Active, Spread, Bento, monitor transfer, tablet ownership, the dock,
   restoration and the tray switch behave as they do without Table, and KDE's
   own desktop switching keeps working.

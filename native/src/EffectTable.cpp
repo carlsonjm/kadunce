@@ -520,7 +520,8 @@ void Effect::relayoutTable()
     }
     m_tableLayout = layoutTable(tableDisplay().size(), tabs, cards, m_table.carrying() ? i18n("New") : QString(),
         tableEmptyHint(),
-        TableMetrics{&TablePresenter::measure}, plus, removable ? i18n("Remove workspace") : QString(), plusCards);
+        TableMetrics{&TablePresenter::measure}, plus, removable ? i18n("Remove workspace") : QString(), plusCards,
+        m_table.shownWorkspace(), m_table.shownCard());
     QList<double> tabCentres;
     for (const QRectF &tab : std::as_const(m_tableLayout.tabs)) tabCentres.append(tab.center().x());
     QList<QList<double>> cardCentres;
@@ -555,6 +556,7 @@ void Effect::relayoutTable()
 void Effect::refreshTable()
 {
     if (!m_table.isOpen()) return;
+    if (m_tableLayout.slidesTo(m_table.shownWorkspace(), m_table.shownCard())) relayoutTable();
     KWin::LogicalOutput *output = tableOutput();
     if (!output) {
         closeTable();
